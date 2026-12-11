@@ -3,6 +3,7 @@ ccflags-y += -std=c++17 -ffreestanding -fno-exceptions -fno-rtti -fno-threadsafe
 wx-y := core/wx_core.o \
 	core/wx_line.o \
 	core/backend/wx_raster.o \
+	core/properties/wx_properties.o \
 	compositor/globals.o \
 	compositor/wx_compositor.o \
 	material/rectangle/wx_rectangle.o \

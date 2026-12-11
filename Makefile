@@ -29,6 +29,7 @@ CXXFLAGS := -std=c++17 $(ARCH_FLAGS) -ffreestanding -fno-exceptions -fno-rtti -f
 SRCS := core/wx_core.cpp \
 	core/wx_line.cpp \
 	core/backend/wx_raster.cpp \
+	core/properties/wx_properties.cpp \
 	compositor/globals.cpp \
 	compositor/wx_compositor.cpp \
 	material/rectangle/wx_rectangle.cpp \
@@ -36,7 +37,7 @@ SRCS := core/wx_core.cpp \
 	material/triangle/wx_triangle.cpp \
 	material/hexagon/wx_hexagon.cpp
 
-VPATH := core core/backend compositor material/rectangle material/circle material/triangle material/hexagon
+VPATH := core core/backend core/properties compositor material/rectangle material/circle material/triangle material/hexagon
 
 OBJS := $(addprefix $(BUILD_DIR)/,$(notdir $(SRCS:.cpp=.o)))
 WX_O := $(BUILD_DIR)/wx.o

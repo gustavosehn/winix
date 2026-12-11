@@ -132,6 +132,13 @@ extern "C" void kernel_main(uint32_t *multiboot_info)
     wx_new_rectangle("slider", 40, 320, 120, 24, 3, 0xF9E2AFFFU);
     wx_new_line("slider_line", 40, 380, 700, 60, 3, 4, 0xFAB387FFU);
     wx_new_circle("sun", 880, 40, 110, 110, 3, 0xF9E2AFFFU);
+    wx_edit_rectangle("window_one", "borderradius", 18, 18, 18, 18);
+    wx_edit_rectangle("window_one_topbar", "borderradius", 18, 18, 0, 0);
+    wx_edit_rectangle("window_two", "borderradius", 14, 14, 14, 14);
+    wx_edit_rectangle("window_two_topbar", "borderradius", 14, 14, 0, 0);
+    wx_edit_rectangle("window_two", "outline", 3, 45.0, (uint32_t)0xF38BA8FFU, (uint32_t)0x89B4FAFFU);
+    wx_edit_rectangle("window_two", "outline-offset", 2);
+    wx_edit_rectangle("slider", "opacity", 170);
 
     uint32_t frame = 0;
     for (;;) {

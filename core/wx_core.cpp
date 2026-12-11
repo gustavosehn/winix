@@ -79,11 +79,30 @@ static void wx_mark_dirty(int x, int y, int width, int height)
     wx_dirty_rect.height = new_y1 - new_y0;
 }
 
-static void wx_mark_element_dirty(const wx_element *element)
+void wx_core_mark_element_dirty(const wx_element *element)
 {
     if (element->visible) {
-        wx_mark_dirty(element->x, element->y, element->width, element->height);
+        int grow = 0;
+        if (element->type == WX_ELEMENT_RECTANGLE && element->outline_thickness > 0) {
+            int expand = element->outline_offset + element->outline_thickness;
+            if (expand > 0) {
+                grow = expand;
+            }
+        }
+        wx_mark_dirty(element->x - grow, element->y - grow, element->width + 2 * grow, element->height + 2 * grow);
     }
+}
+
+static uint32_t wx_effective_color(const wx_element *element)
+{
+    uint32_t alpha = (element->color_rgba & 0xFFU) * (uint32_t)element->opacity / 255U;
+    return (element->color_rgba & 0xFFFFFF00U) | alpha;
+}
+
+static uint32_t wx_effective_outline_color(const wx_element *element, uint32_t color_rgba)
+{
+    uint32_t alpha = (color_rgba & 0xFFU) * (uint32_t)element->opacity / 255U;
+    return (color_rgba & 0xFFFFFF00U) | alpha;
 }
 
 static void wx_clear_element(wx_element *element)
@@ -102,6 +121,20 @@ static void wx_clear_element(wx_element *element)
     element->color_rgba = 0U;
     element->thickness = 0;
     element->sequence = 0U;
+    element->border_radius[0] = 0;
+    element->border_radius[1] = 0;
+    element->border_radius[2] = 0;
+    element->border_radius[3] = 0;
+    element->opacity = 255;
+    element->overflow = WX_OVERFLOW_VISIBLE;
+    element->origin = WX_ORIGIN_TOP_LEFT;
+    element->scale = 1.0;
+    element->rotation = 0.0;
+    element->outline_thickness = 0;
+    element->outline_angle = 0.0;
+    element->outline_color_start = 0U;
+    element->outline_color_end = 0U;
+    element->outline_offset = 0;
 }
 
 int wx_core_init(const wx_init_config_t *config)
@@ -228,8 +261,22 @@ int wx_core_create(wx_element_type type, const char *name, int x, int y, int wid
             element->color_rgba = color_rgba;
             element->thickness = thickness;
             element->sequence = wx_next_sequence;
+            element->border_radius[0] = 0;
+            element->border_radius[1] = 0;
+            element->border_radius[2] = 0;
+            element->border_radius[3] = 0;
+            element->opacity = 255;
+            element->overflow = WX_OVERFLOW_VISIBLE;
+            element->origin = WX_ORIGIN_TOP_LEFT;
+            element->scale = 1.0;
+            element->rotation = 0.0;
+            element->outline_thickness = 0;
+            element->outline_angle = 0.0;
+            element->outline_color_start = 0U;
+            element->outline_color_end = 0U;
+            element->outline_offset = 0;
             wx_next_sequence++;
-            wx_mark_element_dirty(element);
+            wx_core_mark_element_dirty(element);
             return WX_OK;
         }
     }
@@ -242,53 +289,8 @@ int wx_core_remove(const char *name)
     if (element == 0) {
         return WX_ERR_NOT_FOUND;
     }
-    wx_mark_element_dirty(element);
+    wx_core_mark_element_dirty(element);
     wx_clear_element(element);
-    return WX_OK;
-}
-
-int wx_core_edit(const char *name, const char *property, va_list args)
-{
-    wx_element *element = wx_core_find(name);
-    if (element == 0) {
-        return WX_ERR_NOT_FOUND;
-    }
-    if (property == 0) {
-        return WX_ERR_INVALID_ARGUMENT;
-    }
-    wx_mark_element_dirty(element);
-    if (wx_name_equals(property, "x")) {
-        element->x = va_arg(args, int);
-    } else if (wx_name_equals(property, "y")) {
-        element->y = va_arg(args, int);
-    } else if (wx_name_equals(property, "width")) {
-        int value = va_arg(args, int);
-        if (value < 0) {
-            return WX_ERR_INVALID_ARGUMENT;
-        }
-        element->width = value;
-    } else if (wx_name_equals(property, "height")) {
-        int value = va_arg(args, int);
-        if (value < 0) {
-            return WX_ERR_INVALID_ARGUMENT;
-        }
-        element->height = value;
-    } else if (wx_name_equals(property, "depth")) {
-        element->depth = va_arg(args, int);
-    } else if (wx_name_equals(property, "visible")) {
-        element->visible = va_arg(args, int) != 0;
-    } else if (wx_name_equals(property, "color")) {
-        element->color_rgba = (uint32_t)va_arg(args, unsigned int);
-    } else if (wx_name_equals(property, "thickness")) {
-        int value = va_arg(args, int);
-        if (element->type != WX_ELEMENT_LINE) {
-            return WX_ERR_UNSUPPORTED;
-        }
-        element->thickness = value;
-    } else {
-        return WX_ERR_UNSUPPORTED;
-    }
-    wx_mark_element_dirty(element);
     return WX_OK;
 }
 
@@ -328,21 +330,29 @@ int wx_core_render(void)
         if (!element->visible) {
             continue;
         }
+        uint32_t color = wx_effective_color(element);
         switch (element->type) {
             case WX_ELEMENT_RECTANGLE:
-                wx_raster_fill_rectangle(wx_backbuffer, wx_screen_width_value, wx_screen_height_value, &wx_dirty_rect, element->x, element->y, element->width, element->height, element->color_rgba);
+                if (element->border_radius[0] > 0 || element->border_radius[1] > 0 || element->border_radius[2] > 0 || element->border_radius[3] > 0) {
+                    wx_raster_fill_rounded_rectangle(wx_backbuffer, wx_screen_width_value, wx_screen_height_value, &wx_dirty_rect, element->x, element->y, element->width, element->height, element->border_radius, color);
+                } else {
+                    wx_raster_fill_rectangle(wx_backbuffer, wx_screen_width_value, wx_screen_height_value, &wx_dirty_rect, element->x, element->y, element->width, element->height, color);
+                }
+                if (element->outline_thickness > 0) {
+                    wx_raster_draw_outline(wx_backbuffer, wx_screen_width_value, wx_screen_height_value, &wx_dirty_rect, element->x, element->y, element->width, element->height, element->border_radius, element->outline_offset, element->outline_thickness, element->outline_angle, wx_effective_outline_color(element, element->outline_color_start), wx_effective_outline_color(element, element->outline_color_end));
+                }
                 break;
             case WX_ELEMENT_CIRCLE:
-                wx_raster_fill_circle(wx_backbuffer, wx_screen_width_value, wx_screen_height_value, &wx_dirty_rect, element->x, element->y, element->width, element->height, element->color_rgba);
+                wx_raster_fill_circle(wx_backbuffer, wx_screen_width_value, wx_screen_height_value, &wx_dirty_rect, element->x, element->y, element->width, element->height, color);
                 break;
             case WX_ELEMENT_TRIANGLE:
-                wx_raster_fill_triangle(wx_backbuffer, wx_screen_width_value, wx_screen_height_value, &wx_dirty_rect, element->x, element->y, element->width, element->height, element->color_rgba);
+                wx_raster_fill_triangle(wx_backbuffer, wx_screen_width_value, wx_screen_height_value, &wx_dirty_rect, element->x, element->y, element->width, element->height, color);
                 break;
             case WX_ELEMENT_HEXAGON:
-                wx_raster_fill_hexagon(wx_backbuffer, wx_screen_width_value, wx_screen_height_value, &wx_dirty_rect, element->x, element->y, element->width, element->height, element->color_rgba);
+                wx_raster_fill_hexagon(wx_backbuffer, wx_screen_width_value, wx_screen_height_value, &wx_dirty_rect, element->x, element->y, element->width, element->height, color);
                 break;
             case WX_ELEMENT_LINE:
-                wx_raster_draw_line(wx_backbuffer, wx_screen_width_value, wx_screen_height_value, &wx_dirty_rect, element->x, element->y, element->width, element->height, element->thickness, element->color_rgba);
+                wx_raster_draw_line(wx_backbuffer, wx_screen_width_value, wx_screen_height_value, &wx_dirty_rect, element->x, element->y, element->width, element->height, element->thickness, color);
                 break;
         }
     }

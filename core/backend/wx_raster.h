@@ -20,5 +20,7 @@ void wx_raster_fill_circle(uint32_t *framebuffer, int framebuffer_width, int fra
 void wx_raster_fill_triangle(uint32_t *framebuffer, int framebuffer_width, int framebuffer_height, const wx_draw_clip *clip, int x, int y, int width, int height, uint32_t color_rgba);
 void wx_raster_fill_hexagon(uint32_t *framebuffer, int framebuffer_width, int framebuffer_height, const wx_draw_clip *clip, int x, int y, int width, int height, uint32_t color_rgba);
 void wx_raster_draw_line(uint32_t *framebuffer, int framebuffer_width, int framebuffer_height, const wx_draw_clip *clip, int x, int y, int width, int height, int thickness, uint32_t color_rgba);
+void wx_raster_fill_rounded_rectangle(uint32_t *framebuffer, int framebuffer_width, int framebuffer_height, const wx_draw_clip *clip, int x, int y, int width, int height, const int *border_radius, uint32_t color_rgba);
+void wx_raster_draw_outline(uint32_t *framebuffer, int framebuffer_width, int framebuffer_height, const wx_draw_clip *clip, int x, int y, int width, int height, const int *border_radius, int outline_offset, int outline_thickness, double outline_angle, uint32_t color_start_rgba, uint32_t color_end_rgba);
 
 #endif

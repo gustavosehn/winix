@@ -21,6 +21,23 @@ enum wx_status {
     WX_ERR_UNSUPPORTED = 5
 };
 
+enum wx_overflow {
+    WX_OVERFLOW_HIDDEN = 0,
+    WX_OVERFLOW_VISIBLE = 1
+};
+
+enum wx_origin {
+    WX_ORIGIN_TOP_LEFT = 0,
+    WX_ORIGIN_TOP_CENTER = 1,
+    WX_ORIGIN_TOP_RIGHT = 2,
+    WX_ORIGIN_CENTER_LEFT = 3,
+    WX_ORIGIN_CENTER = 4,
+    WX_ORIGIN_CENTER_RIGHT = 5,
+    WX_ORIGIN_BOTTOM_LEFT = 6,
+    WX_ORIGIN_BOTTOM_CENTER = 7,
+    WX_ORIGIN_BOTTOM_RIGHT = 8
+};
+
 typedef void *(*wx_alloc_fn)(size_t size);
 typedef void (*wx_free_fn)(void *ptr);
 typedef void (*wx_read_file_fn)(const char *path, void **out_data, size_t *out_size);
@@ -40,6 +57,7 @@ int wx_tick(uint32_t now_ms);
 void wx_shutdown(void);
 int wx_get_screen_width(void);
 int wx_get_screen_height(void);
+int wx_get_property(const char *name, const char *property, void *out_value);
 
 void wx_new_rectangle(const char *name, int x, int y, int width, int height, int depth, uint32_t color_rgba);
 int wx_edit_rectangle(const char *name, const char *property, ...);

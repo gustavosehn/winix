@@ -9,6 +9,7 @@ set(WX_SRCS
     core/wx_core.cpp
     core/wx_line.cpp
     core/backend/wx_raster.cpp
+    core/properties/wx_properties.cpp
     compositor/globals.cpp
     compositor/wx_compositor.cpp
     material/rectangle/wx_rectangle.cpp

@@ -97,6 +97,136 @@ static bool wx_raster_inside_convex(int64_t px, int64_t py, const int64_t *verti
     return true;
 }
 
+static int wx_raster_clamp_radius(int radius, int width, int height)
+{
+    int limit = width / 2;
+    if (height / 2 < limit) {
+        limit = height / 2;
+    }
+    if (radius < 0) {
+        return 0;
+    }
+    return radius > limit ? limit : radius;
+}
+
+static bool wx_raster_point_in_rounded(int px, int py, int x, int y, int width, int height, const int *border_radius)
+{
+    if (px < x || py < y || px >= x + width || py >= y + height) {
+        return false;
+    }
+    const int radius_tl = wx_raster_clamp_radius(border_radius[0], width, height);
+    const int radius_tr = wx_raster_clamp_radius(border_radius[1], width, height);
+    const int radius_br = wx_raster_clamp_radius(border_radius[2], width, height);
+    const int radius_bl = wx_raster_clamp_radius(border_radius[3], width, height);
+    int64_t dx = 0;
+    int64_t dy = 0;
+    int64_t radius = 0;
+    if (radius_tl > 0 && px < x + radius_tl && py < y + radius_tl) {
+        dx = 2LL * (px - (x + radius_tl)) + 1;
+        dy = 2LL * (py - (y + radius_tl)) + 1;
+        radius = radius_tl;
+    } else if (radius_tr > 0 && px >= x + width - radius_tr && py < y + radius_tr) {
+        dx = 2LL * (px - (x + width - radius_tr)) + 1;
+        dy = 2LL * (py - (y + radius_tr)) + 1;
+        radius = radius_tr;
+    } else if (radius_br > 0 && px >= x + width - radius_br && py >= y + height - radius_br) {
+        dx = 2LL * (px - (x + width - radius_br)) + 1;
+        dy = 2LL * (py - (y + height - radius_br)) + 1;
+        radius = radius_br;
+    } else if (radius_bl > 0 && px < x + radius_bl && py >= y + height - radius_bl) {
+        dx = 2LL * (px - (x + radius_bl)) + 1;
+        dy = 2LL * (py - (y + height - radius_bl)) + 1;
+        radius = radius_bl;
+    } else {
+        return true;
+    }
+    int64_t limit = 2LL * radius;
+    return dx * dx + dy * dy <= limit * limit;
+}
+
+static double wx_raster_sin_poly(double x)
+{
+    double term = x;
+    double sum = x;
+    double x2 = x * x;
+    for (int n = 1; n <= 8; n++) {
+        term *= -x2 / ((2 * n) * (2 * n + 1));
+        sum += term;
+    }
+    return sum;
+}
+
+static double wx_raster_cos_poly(double x)
+{
+    double term = 1.0;
+    double sum = 1.0;
+    double x2 = x * x;
+    for (int n = 1; n <= 8; n++) {
+        term *= -x2 / ((2 * n - 1) * (2 * n));
+        sum += term;
+    }
+    return sum;
+}
+
+static void wx_raster_sin_cos_degrees(double degrees, double *out_sin, double *out_cos)
+{
+    double angle = degrees;
+    double turns = (double)(int)(angle / 360.0);
+    angle -= 360.0 * turns;
+    if (angle < 0.0) {
+        angle += 360.0;
+    }
+    int quadrant = (int)(angle / 90.0);
+    if (quadrant > 3) {
+        quadrant = 3;
+    }
+    double radians = (angle - quadrant * 90.0) * 3.141592653589793 / 180.0;
+    double sine = wx_raster_sin_poly(radians);
+    double cosine = wx_raster_cos_poly(radians);
+    switch (quadrant) {
+        case 0:
+            *out_sin = sine;
+            *out_cos = cosine;
+            break;
+        case 1:
+            *out_sin = cosine;
+            *out_cos = -sine;
+            break;
+        case 2:
+            *out_sin = -sine;
+            *out_cos = -cosine;
+            break;
+        default:
+            *out_sin = -cosine;
+            *out_cos = sine;
+            break;
+    }
+}
+
+static uint32_t wx_raster_lerp_color(uint32_t start_rgba, uint32_t end_rgba, double t)
+{
+    if (t < 0.0) {
+        t = 0.0;
+    }
+    if (t > 1.0) {
+        t = 1.0;
+    }
+    uint32_t result = 0U;
+    for (int shift = 24; shift >= 0; shift -= 8) {
+        int start_channel = (int)((start_rgba >> shift) & 0xFFU);
+        int end_channel = (int)((end_rgba >> shift) & 0xFFU);
+        int channel = (int)(start_channel + (end_channel - start_channel) * t);
+        if (channel < 0) {
+            channel = 0;
+        }
+        if (channel > 255) {
+            channel = 255;
+        }
+        result |= (uint32_t)channel << shift;
+    }
+    return result;
+}
+
 void wx_raster_clear_rect(uint32_t *framebuffer, int framebuffer_width, int framebuffer_height, int x, int y, int width, int height)
 {
     int x0 = 0;
@@ -227,6 +357,86 @@ void wx_raster_draw_line(uint32_t *framebuffer, int framebuffer_width, int frame
         if (doubled <= dx) {
             error += dx;
             y0 += step_y;
+        }
+    }
+}
+
+void wx_raster_fill_rounded_rectangle(uint32_t *framebuffer, int framebuffer_width, int framebuffer_height, const wx_draw_clip *clip, int x, int y, int width, int height, const int *border_radius, uint32_t color_rgba)
+{
+    int x0 = 0;
+    int y0 = 0;
+    int x1 = 0;
+    int y1 = 0;
+    if (!wx_raster_clip_bounds(framebuffer_width, framebuffer_height, clip, x, y, width, height, &x0, &y0, &x1, &y1)) {
+        return;
+    }
+    for (int py = y0; py < y1; py++) {
+        for (int px = x0; px < x1; px++) {
+            if (wx_raster_point_in_rounded(px, py, x, y, width, height, border_radius)) {
+                wx_raster_blend_pixel(framebuffer, framebuffer_width, px, py, color_rgba);
+            }
+        }
+    }
+}
+
+void wx_raster_draw_outline(uint32_t *framebuffer, int framebuffer_width, int framebuffer_height, const wx_draw_clip *clip, int x, int y, int width, int height, const int *border_radius, int outline_offset, int outline_thickness, double outline_angle, uint32_t color_start_rgba, uint32_t color_end_rgba)
+{
+    int expand = outline_offset + outline_thickness;
+    if (outline_thickness <= 0 || expand <= 0 || width <= 0 || height <= 0) {
+        return;
+    }
+    int outer_x = x - expand;
+    int outer_y = y - expand;
+    int outer_width = width + 2 * expand;
+    int outer_height = height + 2 * expand;
+    int inner_x = x - outline_offset;
+    int inner_y = y - outline_offset;
+    int inner_width = width + 2 * outline_offset;
+    int inner_height = height + 2 * outline_offset;
+    int outer_radius[4];
+    int inner_radius[4];
+    for (int i = 0; i < 4; i++) {
+        outer_radius[i] = border_radius[i] + expand;
+        inner_radius[i] = border_radius[i] + outline_offset;
+    }
+    int x0 = 0;
+    int y0 = 0;
+    int x1 = 0;
+    int y1 = 0;
+    if (!wx_raster_clip_bounds(framebuffer_width, framebuffer_height, clip, outer_x, outer_y, outer_width, outer_height, &x0, &y0, &x1, &y1)) {
+        return;
+    }
+    double sine = 0.0;
+    double cosine = 0.0;
+    wx_raster_sin_cos_degrees(outline_angle, &sine, &cosine);
+    double center_x = outer_x + outer_width / 2.0;
+    double center_y = outer_y + outer_height / 2.0;
+    double corners_x[4] = {(double)outer_x, (double)(outer_x + outer_width), (double)outer_x, (double)(outer_x + outer_width)};
+    double corners_y[4] = {(double)outer_y, (double)outer_y, (double)(outer_y + outer_height), (double)(outer_y + outer_height)};
+    double min_projection = 0.0;
+    double max_projection = 0.0;
+    for (int i = 0; i < 4; i++) {
+        double projection = (corners_x[i] - center_x) * cosine + (corners_y[i] - center_y) * sine;
+        if (i == 0 || projection < min_projection) {
+            min_projection = projection;
+        }
+        if (i == 0 || projection > max_projection) {
+            max_projection = projection;
+        }
+    }
+    double range = max_projection - min_projection;
+    for (int py = y0; py < y1; py++) {
+        for (int px = x0; px < x1; px++) {
+            if (!wx_raster_point_in_rounded(px, py, outer_x, outer_y, outer_width, outer_height, outer_radius)) {
+                continue;
+            }
+            if (wx_raster_point_in_rounded(px, py, inner_x, inner_y, inner_width, inner_height, inner_radius)) {
+                continue;
+            }
+            double projection = (px + 0.5 - center_x) * cosine + (py + 0.5 - center_y) * sine;
+            double t = range > 0.0 ? (projection - min_projection) / range : 0.0;
+            uint32_t color = wx_raster_lerp_color(color_start_rgba, color_end_rgba, t);
+            wx_raster_blend_pixel(framebuffer, framebuffer_width, px, py, color);
         }
     }
 }
