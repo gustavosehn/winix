@@ -60,20 +60,6 @@ cd examples/labels
 make run
 ```
 
-## Project status
-
-- [x] Part 1 — project structure
-- [x] Part 2 — core files, simple shape rendering, build systems (`ld -r` giant `.o`)
-- [x] Part 3 — element properties (except draggable/resizable) + documentation
-- [ ] Part 4 — images (SVG/PNG/JPG) and text with custom TTF fonts
-- [ ] Part 5 — containers, parent/child inherited positioning, overflow hidden clipping
-- [ ] Part 6 — gradients and box shadow
-- [ ] Part 7 — blur and backdrop blur
-- [ ] Part 8 — keyframe animations with CSS easings and origin-center compensation
-- [ ] Part 9 — compositor: mouse/keyboard listeners, draggable and resizable hitboxes
-- [ ] Part 10 — flex/grid layout
-- [ ] Part 11 — scroller, textbox/textarea (selection, Ctrl+C/V) and textshell terminals
-
 ## License
 
 GNU GPL v3 or later. Copyright (C) 2026 Gustavo Sehn. See [LICENSE](LICENSE).
