@@ -15,7 +15,9 @@ enum wx_element_type : uint8_t {
     WX_ELEMENT_CIRCLE = 1,
     WX_ELEMENT_TRIANGLE = 2,
     WX_ELEMENT_HEXAGON = 3,
-    WX_ELEMENT_LINE = 4
+    WX_ELEMENT_LINE = 4,
+    WX_ELEMENT_IMAGE = 5,
+    WX_ELEMENT_TEXT = 6
 };
 
 struct wx_element {
@@ -42,8 +44,18 @@ struct wx_element {
     uint32_t outline_color_start;
     uint32_t outline_color_end;
     int outline_offset;
+    uint32_t *image_pixels;
+    int image_width;
+    int image_height;
+    void *font_data;
+    void *font;
+    char *text;
+    int font_size;
 };
 
+void *wx_core_alloc(size_t size);
+void wx_core_free(void *ptr);
+int wx_core_read_file(const char *path, void **out_data, size_t *out_size);
 int wx_core_init(const wx_init_config_t *config);
 void wx_core_shutdown(void);
 bool wx_core_is_initialized(void);

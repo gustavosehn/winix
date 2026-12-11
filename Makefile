@@ -3,11 +3,11 @@ ARCH ?= 32
 ifeq ($(ARCH),64)
 CXX := g++
 LD := ld
-ARCH_FLAGS := -m64
+ARCH_FLAGS := -m64 -Ilib/compat
 else
 CXX := i686-elf-g++
 LD := i686-elf-ld
-ARCH_FLAGS := -m32
+ARCH_FLAGS := -m32 -Ilib/compat -DWINIX_USE_COMPAT_STUBS
 endif
 
 ifeq ($(OS),Windows_NT)
@@ -35,9 +35,17 @@ SRCS := core/wx_core.cpp \
 	material/rectangle/wx_rectangle.cpp \
 	material/circle/wx_circle.cpp \
 	material/triangle/wx_triangle.cpp \
-	material/hexagon/wx_hexagon.cpp
+	material/hexagon/wx_hexagon.cpp \
+	material/image/wx_image.cpp \
+	material/image/wx_image_decode.cpp \
+	material/text/wx_text.cpp \
+	material/text/wx_font.cpp
 
-VPATH := core core/backend core/properties compositor material/rectangle material/circle material/triangle material/hexagon
+ifeq ($(ARCH),32)
+SRCS += lib/compat/wx_compat.cpp
+endif
+
+VPATH := core core/backend core/properties compositor material/rectangle material/circle material/triangle material/hexagon material/image material/text lib/compat
 
 OBJS := $(addprefix $(BUILD_DIR)/,$(notdir $(SRCS:.cpp=.o)))
 WX_O := $(BUILD_DIR)/wx.o

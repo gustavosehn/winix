@@ -19,9 +19,12 @@ Floating-point properties (`scale`, `rotation`, outline angle) are passed as
 | `width`, `height` | `int` ≥ 0 | all | Bounding box size |
 | `depth` / `zindex` | `int` | all | Draw order (larger = more front) |
 | `visible` | `int` (0/1) | all | Hidden elements are not drawn |
-| `color` / `background-color` | `uint32_t` `0xRRGGBBAA` | all | Fill color (text color in Part 4) |
+| `color` / `background-color` | `uint32_t` `0xRRGGBBAA` | all | Fill color (glyph color for text) |
 | `thickness` | `int` | line | Line thickness in pixels |
-| `borderradius` / `border-radius` | 4 × `int` px (TL, TR, BR, BL) | rectangle (images in Part 4) | Per-corner rounded corners, clamped to half the smaller side |
+| `borderradius` / `border-radius` | 4 × `int` px (TL, TR, BR, BL) | rectangle, image | Per-corner rounded corners, clamped to half the smaller side |
+| `font-size` | `int` > 0 | text | Text size in pixels; re-measures the element |
+| `text` | `const char*` | text | Replaces the string (read back with `wx_get_property` as `const char**`) |
+| `image-width` / `image-height` | read-only `int` | image | Natural decoded size (`wx_get_property` only) |
 | `opacity` | `int` 0–255 | all | Multiplies the color alpha |
 | `overflow` | `WX_OVERFLOW_HIDDEN` / `WX_OVERFLOW_VISIBLE` | all | Stored now; clipping of children lands in Part 5 |
 | `origin` | `WX_ORIGIN_*` enum (0–8) | all | Fixed point for scale/rotation; transform rendering lands in Part 8 |

@@ -16,11 +16,22 @@ set(WX_SRCS
     material/circle/wx_circle.cpp
     material/triangle/wx_triangle.cpp
     material/hexagon/wx_hexagon.cpp
+    material/image/wx_image.cpp
+    material/image/wx_image_decode.cpp
+    material/text/wx_text.cpp
+    material/text/wx_font.cpp
 )
 
+if(CMAKE_SYSTEM_NAME STREQUAL "Generic")
+    list(APPEND WX_SRCS lib/compat/wx_compat.cpp)
+endif()
+
 add_library(wx_objects OBJECT ${WX_SRCS})
-target_include_directories(wx_objects PRIVATE api/c api/cpp core core/backend compositor)
+target_include_directories(wx_objects PRIVATE api/c api/cpp core core/backend compositor lib/compat)
 target_compile_options(wx_objects PRIVATE -ffreestanding -fno-exceptions -fno-rtti -fno-threadsafe-statics -nostdlib -O2 -Wall -Wextra)
+if(CMAKE_SYSTEM_NAME STREQUAL "Generic")
+    target_compile_definitions(wx_objects PRIVATE WINIX_USE_COMPAT_STUBS)
+endif()
 
 find_program(WX_LD NAMES ld i686-elf-ld)
 if(WX_LD)

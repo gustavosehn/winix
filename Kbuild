@@ -9,6 +9,11 @@ wx-y := core/wx_core.o \
 	material/rectangle/wx_rectangle.o \
 	material/circle/wx_circle.o \
 	material/triangle/wx_triangle.o \
-	material/hexagon/wx_hexagon.o
+	material/hexagon/wx_hexagon.o \
+	material/image/wx_image.o \
+	material/image/wx_image_decode.o \
+	material/text/wx_text.o \
+	material/text/wx_font.o \
+	lib/compat/wx_compat.o
 
 obj-y += wx.o

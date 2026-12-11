@@ -440,3 +440,33 @@ void wx_raster_draw_outline(uint32_t *framebuffer, int framebuffer_width, int fr
         }
     }
 }
+
+void wx_raster_draw_image(uint32_t *framebuffer, int framebuffer_width, int framebuffer_height, const wx_draw_clip *clip, const uint32_t *image_pixels, int image_width, int image_height, int x, int y, int width, int height, const int *border_radius, int opacity)
+{
+    if (image_pixels == 0 || image_width <= 0 || image_height <= 0 || width <= 0 || height <= 0) {
+        return;
+    }
+    int x0 = 0;
+    int y0 = 0;
+    int x1 = 0;
+    int y1 = 0;
+    if (!wx_raster_clip_bounds(framebuffer_width, framebuffer_height, clip, x, y, width, height, &x0, &y0, &x1, &y1)) {
+        return;
+    }
+    for (int py = y0; py < y1; py++) {
+        int src_y = (py - y) * image_height / height;
+        for (int px = x0; px < x1; px++) {
+            if (!wx_raster_point_in_rounded(px, py, x, y, width, height, border_radius)) {
+                continue;
+            }
+            int src_x = (px - x) * image_width / width;
+            uint32_t pixel = image_pixels[src_y * image_width + src_x];
+            uint32_t red = (pixel >> 16) & 0xFFU;
+            uint32_t green = (pixel >> 8) & 0xFFU;
+            uint32_t blue = pixel & 0xFFU;
+            uint32_t alpha = ((pixel >> 24) & 0xFFU) * (uint32_t)opacity / 255U;
+            uint32_t color = (red << 24) | (green << 16) | (blue << 8) | alpha;
+            wx_raster_blend_pixel(framebuffer, framebuffer_width, px, py, color);
+        }
+    }
+}

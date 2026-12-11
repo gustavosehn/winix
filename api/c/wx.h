@@ -79,6 +79,14 @@ void wx_new_line(const char *name, int x, int y, int width, int height, int dept
 int wx_edit_line(const char *name, const char *property, ...);
 int wx_remove_line(const char *name);
 
+void wx_new_image(const char *name, int x, int y, int width, int height, int depth, const char *path);
+int wx_edit_image(const char *name, const char *property, ...);
+int wx_remove_image(const char *name);
+
+void wx_new_text(const char *name, int x, int y, int depth, const char *font_path, int font_size, uint32_t color_rgba, const char *text);
+int wx_edit_text(const char *name, const char *property, ...);
+int wx_remove_text(const char *name);
+
 #ifdef __cplusplus
 }
 #endif

@@ -5,6 +5,7 @@
 #include "wx_core.h"
 
 #include "backend/wx_raster.h"
+#include "../material/text/wx_text.h"
 
 #define WX_MAX_ELEMENTS 480
 #define WX_MAX_NAME_LENGTH 128
@@ -135,6 +136,43 @@ static void wx_clear_element(wx_element *element)
     element->outline_color_start = 0U;
     element->outline_color_end = 0U;
     element->outline_offset = 0;
+    element->image_pixels = 0;
+    element->image_width = 0;
+    element->image_height = 0;
+    element->font_data = 0;
+    element->font = 0;
+    element->text = 0;
+    element->font_size = 0;
+}
+
+void *wx_core_alloc(size_t size)
+{
+    if (!wx_initialized || wx_config.alloc == 0) {
+        return 0;
+    }
+    return wx_config.alloc(size);
+}
+
+void wx_core_free(void *ptr)
+{
+    if (ptr == 0 || wx_config.free_fn == 0) {
+        return;
+    }
+    wx_config.free_fn(ptr);
+}
+
+int wx_core_read_file(const char *path, void **out_data, size_t *out_size)
+{
+    if (!wx_initialized || wx_config.read_file == 0 || path == 0 || out_data == 0 || out_size == 0) {
+        return WX_ERR_INVALID_ARGUMENT;
+    }
+    *out_data = 0;
+    *out_size = 0;
+    wx_config.read_file(path, out_data, out_size);
+    if (*out_data == 0 || *out_size == 0) {
+        return WX_ERR_NOT_FOUND;
+    }
+    return WX_OK;
 }
 
 int wx_core_init(const wx_init_config_t *config)
@@ -275,6 +313,13 @@ int wx_core_create(wx_element_type type, const char *name, int x, int y, int wid
             element->outline_color_start = 0U;
             element->outline_color_end = 0U;
             element->outline_offset = 0;
+            element->image_pixels = 0;
+            element->image_width = 0;
+            element->image_height = 0;
+            element->font_data = 0;
+            element->font = 0;
+            element->text = 0;
+            element->font_size = 0;
             wx_next_sequence++;
             wx_core_mark_element_dirty(element);
             return WX_OK;
@@ -353,6 +398,12 @@ int wx_core_render(void)
                 break;
             case WX_ELEMENT_LINE:
                 wx_raster_draw_line(wx_backbuffer, wx_screen_width_value, wx_screen_height_value, &wx_dirty_rect, element->x, element->y, element->width, element->height, element->thickness, color);
+                break;
+            case WX_ELEMENT_IMAGE:
+                wx_raster_draw_image(wx_backbuffer, wx_screen_width_value, wx_screen_height_value, &wx_dirty_rect, element->image_pixels, element->image_width, element->image_height, element->x, element->y, element->width, element->height, element->border_radius, element->opacity);
+                break;
+            case WX_ELEMENT_TEXT:
+                wx_text_draw(element, wx_backbuffer, wx_screen_width_value, wx_screen_height_value, &wx_dirty_rect);
                 break;
         }
     }

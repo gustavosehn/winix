@@ -33,6 +33,26 @@ Flat-top hexagon inscribed in the bounding box.
 Drawn from the bounding box's top-left corner to its bottom-right corner,
 with the given `thickness` in pixels (treated as 1 when not positive).
 
+## Image
+
+Created with a file path: `wx_new_image(name, x, y, width, height, depth,
+path)`. The OS reads the file through the `read_file` callback from
+`wx_init` and Winix decodes it (PNG/JPG via `stb_image`, SVG via `nanosvg`),
+then frees the raw bytes and keeps its own decoded copy. The image is
+scaled to the element bounding box; `borderradius` clips its corners and
+`opacity` fades it. SVG files are detected by the `.svg` path suffix.
+
+## Text
+
+Created with a font file: `wx_new_text(name, x, y, depth, font_path,
+font_size, color_rgba, text)`. The font is a `.ttf` file read through the
+same `read_file` callback and rasterized with `stb_truetype`; the raw font
+bytes stay owned by the element until removal. The bounding box is measured
+from the font metrics: `height` equals `font_size`, and `width` is the
+advance sum including kerning. The `font-size` and `text` properties can be
+changed later with `wx_edit_text`. Text is single-line; multi-line
+textbox/textarea elements arrive in Part 11.
+
 ## Depth
 
 Elements are drawn back to front sorted by `depth`: the larger the depth, the

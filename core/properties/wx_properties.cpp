@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "../wx_core.h"
+#include "../../material/text/wx_text.h"
 
 static bool wx_property_equals(const char *a, const char *b)
 {
@@ -118,6 +119,39 @@ int wx_core_edit(const char *name, const char *property, va_list args)
         element->outline_color_end = (uint32_t)va_arg(args, unsigned int);
     } else if (wx_property_equals(property, "outline-offset")) {
         element->outline_offset = va_arg(args, int);
+    } else if (wx_property_equals(property, "font-size")) {
+        int value = va_arg(args, int);
+        if (element->type != WX_ELEMENT_TEXT) {
+            return WX_ERR_UNSUPPORTED;
+        }
+        if (value <= 0) {
+            return WX_ERR_INVALID_ARGUMENT;
+        }
+        element->font_size = value;
+        wx_text_refresh_metrics(element);
+    } else if (wx_property_equals(property, "text")) {
+        const char *value = va_arg(args, const char *);
+        if (element->type != WX_ELEMENT_TEXT) {
+            return WX_ERR_UNSUPPORTED;
+        }
+        if (value == 0) {
+            return WX_ERR_INVALID_ARGUMENT;
+        }
+        int length = 0;
+        while (value[length] != '\0') {
+            length++;
+        }
+        char *copy = (char *)wx_core_alloc((size_t)length + 1U);
+        if (copy == 0) {
+            return WX_ERR_INVALID_ARGUMENT;
+        }
+        for (int i = 0; i < length; i++) {
+            copy[i] = value[i];
+        }
+        copy[length] = '\0';
+        wx_core_free(element->text);
+        element->text = copy;
+        wx_text_refresh_metrics(element);
     } else {
         return WX_ERR_UNSUPPORTED;
     }
@@ -176,6 +210,14 @@ int wx_core_get_property(const char *name, const char *property, void *out_value
         *(uint32_t *)out_value = element->outline_color_end;
     } else if (wx_property_equals(property, "outline-offset")) {
         *(int *)out_value = element->outline_offset;
+    } else if (wx_property_equals(property, "font-size")) {
+        *(int *)out_value = element->font_size;
+    } else if (wx_property_equals(property, "text")) {
+        *(const char **)out_value = element->text;
+    } else if (wx_property_equals(property, "image-width")) {
+        *(int *)out_value = element->image_width;
+    } else if (wx_property_equals(property, "image-height")) {
+        *(int *)out_value = element->image_height;
     } else {
         return WX_ERR_UNSUPPORTED;
     }

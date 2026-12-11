@@ -32,6 +32,13 @@ ignored. Edit and remove return a status code and never crash.
 | Triangle | `wx_new_triangle` | `wx_edit_triangle` | `wx_remove_triangle` |
 | Hexagon | `wx_new_hexagon` | `wx_edit_hexagon` | `wx_remove_hexagon` |
 | Line | `wx_new_line` | `wx_edit_line` | `wx_remove_line` |
+| Image | `wx_new_image` | `wx_edit_image` | `wx_remove_image` |
+| Text | `wx_new_text` | `wx_edit_text` | `wx_remove_text` |
+
+Images take a file `path` instead of a color:
+`wx_new_image(name, x, y, width, height, depth, path)` (PNG/JPG/SVG).
+Text takes a font path, a size and the string:
+`wx_new_text(name, x, y, depth, font_path, font_size, color_rgba, text)`.
 
 Shapes take `(name, x, y, width, height, depth, color_rgba)`; lines also
 take a `thickness` before the color. See [Elements](elements.md) and

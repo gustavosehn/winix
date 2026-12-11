@@ -1,3 +1,4 @@
 ﻿build/
 examples/labels/*.elf
 examples/labels/*.o
+examples/labels/font.ttf

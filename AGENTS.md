@@ -18,7 +18,7 @@ report, and wait for the maintainer to commit before starting the next.**
       (Makefile/CMake/Kbuild generating one giant `wx.o` via `ld -r`)
 - [x] Part 3 — properties (except draggable/resizable and related) +
       Documentation, FAQ, CONTRIBUTING, AGENTS, CLAUDE, README, SECURITY
-- [ ] Part 4 — images (SVG/PNG/JPG) and text with custom `.ttf` fonts
+- [x] Part 4 — images (SVG/PNG/JPG) and text with custom `.ttf` fonts
 - [ ] Part 5 — containers, parent/child inherited positioning (children
       x/y relative to parent by default), overflow hidden
 - [ ] Part 6 — gradients and box shadow

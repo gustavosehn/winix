@@ -17,7 +17,7 @@ SECTIONS
         *(.data)
     }
 
-    .bss : {
+    .bss 0x02000000 : {
         *(.bss)
         *(COMMON)
     }
