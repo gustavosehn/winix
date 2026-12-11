@@ -1,0 +1,35 @@
+/*
+ * Winix Engine - Copyright (C) 2026 Gustavo Sehn
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#include <stdarg.h>
+
+#include "../../api/c/wx.h"
+#include "../../core/wx_core.h"
+
+void wx_new_triangle(const char *name, int x, int y, int width, int height, int depth, uint32_t color_rgba)
+{
+    (void)wx_core_create(WX_ELEMENT_TRIANGLE, name, x, y, width, height, depth, color_rgba, 0);
+}
+
+int wx_edit_triangle(const char *name, const char *property, ...)
+{
+    wx_element *element = wx_core_find(name);
+    if (element == 0 || element->type != WX_ELEMENT_TRIANGLE) {
+        return WX_ERR_NOT_FOUND;
+    }
+    va_list args;
+    va_start(args, property);
+    int status = wx_core_edit(name, property, args);
+    va_end(args);
+    return status;
+}
+
+int wx_remove_triangle(const char *name)
+{
+    wx_element *element = wx_core_find(name);
+    if (element == 0 || element->type != WX_ELEMENT_TRIANGLE) {
+        return WX_ERR_NOT_FOUND;
+    }
+    return wx_core_remove(name);
+}

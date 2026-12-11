@@ -1,0 +1,13 @@
+ccflags-y += -std=c++17 -ffreestanding -fno-exceptions -fno-rtti -fno-threadsafe-statics -O2
+
+wx-y := core/wx_core.o \
+	core/wx_line.o \
+	core/backend/wx_raster.o \
+	compositor/globals.o \
+	compositor/wx_compositor.o \
+	material/rectangle/wx_rectangle.o \
+	material/circle/wx_circle.o \
+	material/triangle/wx_triangle.o \
+	material/hexagon/wx_hexagon.o
+
+obj-y += wx.o

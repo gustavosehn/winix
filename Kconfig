@@ -1,0 +1,14 @@
+menu "Winix Engine"
+
+config WINIX_ENGINE
+	bool "Winix Engine"
+	default y
+	help
+	  Winix Engine bare-metal window compositor.
+
+config WINIX_ENGINE_64BIT_EXPERIMENTAL
+	bool "Winix Engine 64-bit (experimental)"
+	depends on WINIX_ENGINE
+	default n
+
+endmenu

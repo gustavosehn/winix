@@ -1,0 +1,47 @@
+/*
+ * Winix Engine - Copyright (C) 2026 Gustavo Sehn
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#ifndef WX_CORE_H
+#define WX_CORE_H
+
+#include <stdarg.h>
+#include <stdint.h>
+
+#include "../api/c/wx.h"
+
+enum wx_element_type : uint8_t {
+    WX_ELEMENT_RECTANGLE = 0,
+    WX_ELEMENT_CIRCLE = 1,
+    WX_ELEMENT_TRIANGLE = 2,
+    WX_ELEMENT_HEXAGON = 3,
+    WX_ELEMENT_LINE = 4
+};
+
+struct wx_element {
+    char name[128];
+    wx_element_type type;
+    bool used;
+    bool visible;
+    int x;
+    int y;
+    int width;
+    int height;
+    int depth;
+    uint32_t color_rgba;
+    int thickness;
+    uint32_t sequence;
+};
+
+int wx_core_init(const wx_init_config_t *config);
+void wx_core_shutdown(void);
+bool wx_core_is_initialized(void);
+int wx_core_screen_width(void);
+int wx_core_screen_height(void);
+wx_element *wx_core_find(const char *name);
+int wx_core_create(wx_element_type type, const char *name, int x, int y, int width, int height, int depth, uint32_t color_rgba, int thickness);
+int wx_core_remove(const char *name);
+int wx_core_edit(const char *name, const char *property, va_list args);
+int wx_core_render(void);
+
+#endif
