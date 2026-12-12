@@ -61,7 +61,6 @@ int wx_remove_image(const char *name)
     if (element == 0 || element->type != WX_ELEMENT_IMAGE) {
         return WX_ERR_NOT_FOUND;
     }
-    wx_image_decode_free_pixels(element->image_pixels);
-    element->image_pixels = 0;
+    (void)element;
     return wx_core_remove(name);
 }

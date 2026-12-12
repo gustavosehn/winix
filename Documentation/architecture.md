@@ -10,8 +10,10 @@
 - `core/properties/` — the property dispatcher behind every `wx_edit_*` and
   `wx_get_property`.
 - `core/backend/` — the rasterizer: pixel blending, shape fills, rounded
-  rectangles and outline rings. Subfolders reserve later backends
-  (antialiasing, blur, shadow, overflow, inherited, gradient, scroller).
+  rectangles and outline rings, with analytic signed-distance antialiasing
+  (no supersampling). `gradient/` holds the linear-gradient evaluation,
+  `shadow/` the layered box-shadow drawing; the remaining subfolders
+  reserve later backends (blur, overflow, inherited, scroller).
 - `core/wx_core.*` — the static element pool and render orchestration.
 - `compositor/` — one `wx_tick` per frame: snapshots the `globals.h` input
   state, then renders and flushes.

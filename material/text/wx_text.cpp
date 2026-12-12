@@ -116,11 +116,69 @@ void wx_text_refresh_metrics(wx_element *element)
     element->height = element->font_size;
 }
 
+struct wx_glyph_cache_entry {
+    int glyph;
+    int font_size;
+    unsigned char *bitmap;
+    int width;
+    int height;
+    int offset_x;
+    int offset_y;
+};
+
+static wx_glyph_cache_entry *wx_text_cache_find(wx_element *element, int glyph, int font_size)
+{
+    wx_glyph_cache_entry *cache = (wx_glyph_cache_entry *)element->glyph_cache;
+    for (int i = 0; i < element->glyph_cache_count; i++) {
+        if (cache[i].glyph == glyph && cache[i].font_size == font_size) {
+            return &cache[i];
+        }
+    }
+    return 0;
+}
+
+static wx_glyph_cache_entry *wx_text_cache_insert(wx_element *element, int glyph, int font_size, unsigned char *bitmap, int width, int height, int offset_x, int offset_y)
+{
+    if (element->glyph_cache_count >= element->glyph_cache_capacity) {
+        int new_capacity = element->glyph_cache_capacity > 0 ? element->glyph_cache_capacity * 2 : 8;
+        wx_glyph_cache_entry *next = (wx_glyph_cache_entry *)wx_core_alloc((size_t)new_capacity * sizeof(wx_glyph_cache_entry));
+        if (next == 0) {
+            return 0;
+        }
+        wx_glyph_cache_entry *old = (wx_glyph_cache_entry *)element->glyph_cache;
+        for (int i = 0; i < element->glyph_cache_count; i++) {
+            next[i] = old[i];
+        }
+        wx_core_free(old);
+        element->glyph_cache = next;
+        element->glyph_cache_capacity = new_capacity;
+    }
+    wx_glyph_cache_entry *cache = (wx_glyph_cache_entry *)element->glyph_cache;
+    wx_glyph_cache_entry *entry = &cache[element->glyph_cache_count];
+    element->glyph_cache_count++;
+    entry->glyph = glyph;
+    entry->font_size = font_size;
+    entry->bitmap = bitmap;
+    entry->width = width;
+    entry->height = height;
+    entry->offset_x = offset_x;
+    entry->offset_y = offset_y;
+    return entry;
+}
+
 void wx_text_dispose(wx_element *element)
 {
     if (element == 0) {
         return;
     }
+    wx_glyph_cache_entry *cache = (wx_glyph_cache_entry *)element->glyph_cache;
+    for (int i = 0; i < element->glyph_cache_count; i++) {
+        wx_core_free(cache[i].bitmap);
+    }
+    wx_core_free(cache);
+    element->glyph_cache = 0;
+    element->glyph_cache_count = 0;
+    element->glyph_cache_capacity = 0;
     wx_core_free(element->font);
     wx_core_free(element->font_data);
     wx_core_free(element->text);
@@ -129,9 +187,14 @@ void wx_text_dispose(wx_element *element)
     element->text = 0;
 }
 
-void wx_text_draw(wx_element *element, uint32_t *framebuffer, int framebuffer_width, int framebuffer_height, const wx_draw_clip *clip)
+void wx_text_draw(wx_element *element, uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_draw_clip *clip, int origin_x, int origin_y)
 {
     if (element == 0 || element->font == 0 || element->text == 0 || element->font_size <= 0) {
+        return;
+    }
+    int abs_x = wx_core_absolute_x(element) - origin_x;
+    int abs_y = wx_core_absolute_y(element) - origin_y;
+    if (clip != 0 && (abs_x + element->width <= clip->x || abs_y + element->height <= clip->y || abs_x >= clip->x + clip->width || abs_y >= clip->y + clip->height)) {
         return;
     }
     stbtt_fontinfo *font = (stbtt_fontinfo *)element->font;
@@ -142,7 +205,7 @@ void wx_text_draw(wx_element *element, uint32_t *framebuffer, int framebuffer_wi
     stbtt_GetFontVMetrics(font, &ascent, &descent, &line_gap);
     (void)descent;
     (void)line_gap;
-    int baseline = element->y + (int)(ascent * scale + 0.5f);
+    int baseline = abs_y + (int)(ascent * scale + 0.5f);
     uint32_t color = element->color_rgba;
     uint32_t red = (color >> 24) & 0xFFU;
     uint32_t green = (color >> 16) & 0xFFU;
@@ -159,9 +222,35 @@ void wx_text_draw(wx_element *element, uint32_t *framebuffer, int framebuffer_wi
         int bitmap_height = 0;
         int offset_x = 0;
         int offset_y = 0;
-        unsigned char *bitmap = stbtt_GetGlyphBitmap(font, scale, scale, glyph, &bitmap_width, &bitmap_height, &offset_x, &offset_y);
+        unsigned char *bitmap = 0;
+        bool bitmap_cached = false;
+        int box_x0 = 0;
+        int box_y0 = 0;
+        int box_x1 = 0;
+        int box_y1 = 0;
+        stbtt_GetGlyphBitmapBox(font, glyph, scale, scale, &box_x0, &box_y0, &box_x1, &box_y1);
+        int glyph_left = abs_x + (int)(pen + 0.5f) + box_x0;
+        int glyph_top = baseline - box_y1;
+        bool glyph_visible = clip == 0 || (glyph_left + (box_x1 - box_x0) > clip->x && glyph_top + (box_y1 - box_y0) > clip->y && glyph_left < clip->x + clip->width && glyph_top < clip->y + clip->height);
+        if (glyph_visible) {
+            wx_glyph_cache_entry *entry = wx_text_cache_find(element, glyph, element->font_size);
+            if (entry != 0) {
+                bitmap = entry->bitmap;
+                bitmap_width = entry->width;
+                bitmap_height = entry->height;
+                offset_x = entry->offset_x;
+                offset_y = entry->offset_y;
+                bitmap_cached = true;
+            } else {
+                bitmap = stbtt_GetGlyphBitmap(font, scale, scale, glyph, &bitmap_width, &bitmap_height, &offset_x, &offset_y);
+                if (bitmap != 0) {
+                    wx_glyph_cache_entry *inserted = wx_text_cache_insert(element, glyph, element->font_size, bitmap, bitmap_width, bitmap_height, offset_x, offset_y);
+                    bitmap_cached = inserted != 0;
+                }
+            }
+        }
         if (bitmap != 0 && bitmap_width > 0 && bitmap_height > 0) {
-            int origin_x = element->x + (int)(pen + 0.5f) + offset_x;
+            int origin_x = abs_x + (int)(pen + 0.5f) + offset_x;
             int origin_y = baseline + offset_y;
             for (int row = 0; row < bitmap_height; row++) {
                 int screen_y = origin_y + row;
@@ -177,6 +266,9 @@ void wx_text_draw(wx_element *element, uint32_t *framebuffer, int framebuffer_wi
                         continue;
                     }
                     if (clip != 0 && (screen_x < clip->x || screen_x >= clip->x + clip->width)) {
+                        continue;
+                    }
+                    if (!wx_raster_point_in_clip(clip, screen_x, screen_y)) {
                         continue;
                     }
                     uint32_t glyph_alpha = bitmap[row * bitmap_width + col];
@@ -199,7 +291,9 @@ void wx_text_draw(wx_element *element, uint32_t *framebuffer, int framebuffer_wi
                     }
                 }
             }
-            wx_core_free(bitmap);
+            if (!bitmap_cached) {
+                wx_core_free(bitmap);
+            }
         }
         pen += wx_text_advance(font, previous, glyph, scale);
         previous = glyph;
@@ -274,6 +368,6 @@ int wx_remove_text(const char *name)
     if (element == 0 || element->type != WX_ELEMENT_TEXT) {
         return WX_ERR_NOT_FOUND;
     }
-    wx_text_dispose(element);
+    (void)element;
     return wx_core_remove(name);
 }

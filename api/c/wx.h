@@ -55,6 +55,16 @@ typedef struct wx_init_config {
 int wx_init(const wx_init_config_t *config);
 int wx_tick(uint32_t now_ms);
 void wx_shutdown(void);
+enum wx_profile_stage {
+    WX_PROFILE_CLEAR = 0,
+    WX_PROFILE_DRAW = 1,
+    WX_PROFILE_BLIT = 2,
+    WX_PROFILE_FLUSH = 3
+};
+
+uint64_t wx_profile_cycles(int stage);
+void wx_profile_reset(void);
+
 int wx_get_screen_width(void);
 int wx_get_screen_height(void);
 int wx_get_property(const char *name, const char *property, void *out_value);
@@ -82,6 +92,10 @@ int wx_remove_line(const char *name);
 void wx_new_image(const char *name, int x, int y, int width, int height, int depth, const char *path);
 int wx_edit_image(const char *name, const char *property, ...);
 int wx_remove_image(const char *name);
+
+void wx_new_container(const char *name, int x, int y, int width, int height, int depth, uint32_t color_rgba);
+int wx_edit_container(const char *name, const char *property, ...);
+int wx_remove_container(const char *name);
 
 void wx_new_text(const char *name, int x, int y, int depth, const char *font_path, int font_size, uint32_t color_rgba, const char *text);
 int wx_edit_text(const char *name, const char *property, ...);

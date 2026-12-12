@@ -8,7 +8,10 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(WX_SRCS
     core/wx_core.cpp
     core/wx_line.cpp
+    core/wx_container.cpp
     core/backend/wx_raster.cpp
+    core/backend/gradient/wx_gradient.cpp
+    core/backend/shadow/wx_shadow.cpp
     core/properties/wx_properties.cpp
     compositor/globals.cpp
     compositor/wx_compositor.cpp
@@ -28,7 +31,12 @@ endif()
 
 add_library(wx_objects OBJECT ${WX_SRCS})
 target_include_directories(wx_objects PRIVATE api/c api/cpp core core/backend compositor lib/compat)
-target_compile_options(wx_objects PRIVATE -ffreestanding -fno-exceptions -fno-rtti -fno-threadsafe-statics -nostdlib -O2 -Wall -Wextra)
+target_compile_options(wx_objects PRIVATE -ffreestanding -fno-exceptions -fno-rtti -fno-threadsafe-statics -fno-stack-protector -fno-pic -fomit-frame-pointer -fno-unwind-tables -fno-asynchronous-unwind-tables -ffunction-sections -fdata-sections -nostdlib -O2 -Wall -Wextra)
+
+option(WX_PROFILE "Enable rdtsc frame profiling" OFF)
+if(WX_PROFILE)
+    target_compile_definitions(wx_objects PRIVATE WX_PROFILE=1)
+endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Generic")
     target_compile_definitions(wx_objects PRIVATE WINIX_USE_COMPAT_STUBS)
 endif()

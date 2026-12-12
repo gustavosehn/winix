@@ -33,10 +33,10 @@ font_data.o: font_data.asm font.ttf
 	$(NASM) -f elf32 font_data.asm -o font_data.o
 
 labels.elf: boot.o kernel.o font_data.o $(WX_DIR)/build/32/wx.o
-	$(LD) -T linker.ld -o labels.elf boot.o kernel.o font_data.o $(WX_DIR)/build/32/wx.o
+	$(LD) --gc-sections -T linker.ld -o labels.elf boot.o kernel.o font_data.o $(WX_DIR)/build/32/wx.o
 
 run: labels.elf
-	$(QEMU) -m 64 -vga std -kernel labels.elf
+	$(QEMU) -m 64 -vga std -display sdl -kernel labels.elf
 
 clean:
 	-$(RM) boot.o kernel.o font_data.o font.ttf labels.elf

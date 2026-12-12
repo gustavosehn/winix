@@ -34,6 +34,7 @@ ignored. Edit and remove return a status code and never crash.
 | Line | `wx_new_line` | `wx_edit_line` | `wx_remove_line` |
 | Image | `wx_new_image` | `wx_edit_image` | `wx_remove_image` |
 | Text | `wx_new_text` | `wx_edit_text` | `wx_remove_text` |
+| Container | `wx_new_container` | `wx_edit_container` | `wx_remove_container` |
 
 Images take a file `path` instead of a color:
 `wx_new_image(name, x, y, width, height, depth, path)` (PNG/JPG/SVG).

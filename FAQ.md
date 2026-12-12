@@ -122,6 +122,25 @@ rectangles. Target: 60 FPS, even on weak CPUs.
 Like HTML/CSS: `display: flex` and `display: grid` subsets with CSS-like
 property behavior.
 
+## How does inherited positioning work?
+
+Create a parent (a container, or any element), then attach children with
+the `parent` property. Child `x`/`y` are relative to the parent by default,
+recursively up the chain. A window is exactly this pattern: a rounded
+parent rectangle with `overflow` hidden, a topbar child at `(0, 0)` made
+draggable in Part 9 — the topbar is the handle that moves the whole window.
+
+## How do gradients, box shadow and antialiasing work?
+
+A `gradient` property fills shapes with a linear gradient between two RGBA
+stops along an angle in degrees. `box-shadow` draws the element's rounded
+rectangle behind it, shifted by the offset, expanded by the spread, with the
+alpha falling off across the blur radius in layered steps — no per-pixel
+Gaussian blur, which keeps it cheap enough for weak CPUs. Shape edges
+(circles, rounded corners, triangles, hexagons, lines and outlines) are
+antialiased analytically from signed-distance coverage, with no
+supersampling and no SIMD.
+
 ## What is textshell? (Part 11)
 
 A dedicated element for shells and terminals: a giant grid of character

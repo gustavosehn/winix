@@ -24,11 +24,20 @@ endif
 
 BUILD_DIR := build/$(ARCH)
 
-CXXFLAGS := -std=c++17 $(ARCH_FLAGS) -ffreestanding -fno-exceptions -fno-rtti -fno-threadsafe-statics -nostdlib -O2 -Wall -Wextra -Iapi/c -Iapi/cpp -Icore -Icore/backend -Icompositor
+CXXFLAGS := -std=c++17 $(ARCH_FLAGS) -ffreestanding -fno-exceptions -fno-rtti -fno-threadsafe-statics -fno-stack-protector -fno-pic -fomit-frame-pointer -fno-unwind-tables -fno-asynchronous-unwind-tables -ffunction-sections -fdata-sections -nostdlib -O2 -Wall -Wextra -Iapi/c -Iapi/cpp -Icore -Icore/backend -Icompositor
+
+PROFILE ?= 0
+
+ifeq ($(PROFILE),1)
+CXXFLAGS += -DWX_PROFILE=1
+endif
 
 SRCS := core/wx_core.cpp \
 	core/wx_line.cpp \
+	core/wx_container.cpp \
 	core/backend/wx_raster.cpp \
+	core/backend/gradient/wx_gradient.cpp \
+	core/backend/shadow/wx_shadow.cpp \
 	core/properties/wx_properties.cpp \
 	compositor/globals.cpp \
 	compositor/wx_compositor.cpp \
@@ -45,7 +54,7 @@ ifeq ($(ARCH),32)
 SRCS += lib/compat/wx_compat.cpp
 endif
 
-VPATH := core core/backend core/properties compositor material/rectangle material/circle material/triangle material/hexagon material/image material/text lib/compat
+VPATH := core core/backend core/backend/gradient core/backend/shadow core/properties compositor material/rectangle material/circle material/triangle material/hexagon material/image material/text lib/compat
 
 OBJS := $(addprefix $(BUILD_DIR)/,$(notdir $(SRCS:.cpp=.o)))
 WX_O := $(BUILD_DIR)/wx.o

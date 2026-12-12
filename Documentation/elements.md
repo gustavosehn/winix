@@ -53,6 +53,33 @@ advance sum including kerning. The `font-size` and `text` properties can be
 changed later with `wx_edit_text`. Text is single-line; multi-line
 textbox/textarea elements arrive in Part 11.
 
+## Container
+
+`wx_new_container(name, x, y, width, height, depth, color_rgba)` is a
+rectangle-like element meant to hold children. Any element can be a parent;
+children are attached with the `parent` property:
+
+```c
+wx_new_container("window", 100, 100, 320, 200, 1, 0x1E1E2EFFU);
+wx_new_rectangle("topbar", 0, 0, 320, 32, 2, 0x11111BFFU);
+wx_edit_rectangle("topbar", "parent", "window");
+```
+
+## Inherited positioning
+
+Child `x`/`y` are relative to the parent by default, recursively: the
+absolute position is the sum of every ancestor's offset. Moving a parent
+moves the whole subtree, and dirty tracking follows it. Read the computed
+position with the `absolute-x` / `absolute-y` properties. Passing a null
+parent detaches the element. Parenting an element to itself or creating a
+cycle is rejected. Removing a parent destroys its descendants too.
+
+## Overflow
+
+With `WX_OVERFLOW_HIDDEN`, an element clips all descendants to its own
+bounds, including its border-radius corners. `WX_OVERFLOW_VISIBLE` (the
+default) lets descendants paint outside.
+
 ## Depth
 
 Elements are drawn back to front sorted by `depth`: the larger the depth, the

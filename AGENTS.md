@@ -19,9 +19,10 @@ report, and wait for the maintainer to commit before starting the next.**
 - [x] Part 3 — properties (except draggable/resizable and related) +
       Documentation, FAQ, CONTRIBUTING, AGENTS, CLAUDE, README, SECURITY
 - [x] Part 4 — images (SVG/PNG/JPG) and text with custom `.ttf` fonts
-- [ ] Part 5 — containers, parent/child inherited positioning (children
+- [x] Part 5 — containers, parent/child inherited positioning (children
       x/y relative to parent by default), overflow hidden
-- [ ] Part 6 — gradients and box shadow
+- [x] Part 6 — gradients and box shadow (plus analytic SDF antialiasing,
+      no supersampling, no libm dependency in the rasterizer)
 - [ ] Part 7 — blur and backdrop blur (cached: blur every 2s or on dirty
       background, crop at 20 FPS)
 - [ ] Part 8 — keyframe animations (CSS easings only), child inheritance,

@@ -31,6 +31,11 @@ int wx_core_edit(const char *name, const char *property, va_list args)
         element->x = va_arg(args, int);
     } else if (wx_property_equals(property, "y")) {
         element->y = va_arg(args, int);
+    } else if (wx_property_equals(property, "position")) {
+        int new_x = va_arg(args, int);
+        int new_y = va_arg(args, int);
+        element->x = new_x;
+        element->y = new_y;
     } else if (wx_property_equals(property, "width")) {
         int value = va_arg(args, int);
         if (value < 0) {
@@ -152,8 +157,74 @@ int wx_core_edit(const char *name, const char *property, va_list args)
         wx_core_free(element->text);
         element->text = copy;
         wx_text_refresh_metrics(element);
+    } else if (wx_property_equals(property, "parent")) {
+        const char *value = va_arg(args, const char *);
+        int status = wx_core_set_parent(element, value);
+        if (status != WX_OK) {
+            return status;
+        }
+    } else if (wx_property_equals(property, "gradient")) {
+        double angle = va_arg(args, double);
+        uint32_t start = (uint32_t)va_arg(args, unsigned int);
+        uint32_t end = (uint32_t)va_arg(args, unsigned int);
+        element->gradient_angle = angle;
+        element->gradient_start = start;
+        element->gradient_end = end;
+        element->has_gradient = 1;
+    } else if (wx_property_equals(property, "gradient-angle")) {
+        element->gradient_angle = va_arg(args, double);
+        element->has_gradient = 1;
+    } else if (wx_property_equals(property, "gradient-color-start")) {
+        element->gradient_start = (uint32_t)va_arg(args, unsigned int);
+        element->has_gradient = 1;
+    } else if (wx_property_equals(property, "gradient-color-end")) {
+        element->gradient_end = (uint32_t)va_arg(args, unsigned int);
+        element->has_gradient = 1;
+    } else if (wx_property_equals(property, "box-shadow")) {
+        int offset_x = va_arg(args, int);
+        int offset_y = va_arg(args, int);
+        int blur = va_arg(args, int);
+        int spread = va_arg(args, int);
+        uint32_t color = (uint32_t)va_arg(args, unsigned int);
+        if (blur < 0) {
+            return WX_ERR_INVALID_ARGUMENT;
+        }
+        element->shadow_offset_x = offset_x;
+        element->shadow_offset_y = offset_y;
+        element->shadow_blur = blur;
+        element->shadow_spread = spread;
+        element->shadow_color = color;
+        element->has_shadow = 1;
+    } else if (wx_property_equals(property, "shadow-offset-x")) {
+        element->shadow_offset_x = va_arg(args, int);
+        element->has_shadow = 1;
+    } else if (wx_property_equals(property, "shadow-offset-y")) {
+        element->shadow_offset_y = va_arg(args, int);
+        element->has_shadow = 1;
+    } else if (wx_property_equals(property, "shadow-blur")) {
+        int value = va_arg(args, int);
+        if (value < 0) {
+            return WX_ERR_INVALID_ARGUMENT;
+        }
+        element->shadow_blur = value;
+        element->has_shadow = 1;
+    } else if (wx_property_equals(property, "shadow-spread")) {
+        element->shadow_spread = va_arg(args, int);
+        element->has_shadow = 1;
+    } else if (wx_property_equals(property, "shadow-color")) {
+        element->shadow_color = (uint32_t)va_arg(args, unsigned int);
+        element->has_shadow = 1;
     } else {
         return WX_ERR_UNSUPPORTED;
+    }
+    if (wx_property_equals(property, "x") || wx_property_equals(property, "y") || wx_property_equals(property, "position")) {
+        wx_core_invalidate_cache_chain(element, 0);
+    } else if (!wx_property_equals(property, "parent")) {
+        wx_core_invalidate_cache_chain(element, 1);
+    }
+    wx_core_bump_abs_generation();
+    if (wx_property_equals(property, "depth") || wx_property_equals(property, "zindex")) {
+        wx_core_invalidate_order();
     }
     wx_core_mark_element_dirty(element);
     return WX_OK;
@@ -172,6 +243,10 @@ int wx_core_get_property(const char *name, const char *property, void *out_value
         *(int *)out_value = element->x;
     } else if (wx_property_equals(property, "y")) {
         *(int *)out_value = element->y;
+    } else if (wx_property_equals(property, "position")) {
+        int *out = (int *)out_value;
+        out[0] = element->x;
+        out[1] = element->y;
     } else if (wx_property_equals(property, "width")) {
         *(int *)out_value = element->width;
     } else if (wx_property_equals(property, "height")) {
@@ -214,6 +289,29 @@ int wx_core_get_property(const char *name, const char *property, void *out_value
         *(int *)out_value = element->font_size;
     } else if (wx_property_equals(property, "text")) {
         *(const char **)out_value = element->text;
+    } else if (wx_property_equals(property, "parent")) {
+        const wx_element *parent = wx_core_parent_of(element);
+        *(const char **)out_value = parent != 0 ? parent->name : 0;
+    } else if (wx_property_equals(property, "absolute-x")) {
+        *(int *)out_value = wx_core_absolute_x(element);
+    } else if (wx_property_equals(property, "absolute-y")) {
+        *(int *)out_value = wx_core_absolute_y(element);
+    } else if (wx_property_equals(property, "gradient-angle")) {
+        *(double *)out_value = element->gradient_angle;
+    } else if (wx_property_equals(property, "gradient-color-start")) {
+        *(uint32_t *)out_value = element->gradient_start;
+    } else if (wx_property_equals(property, "gradient-color-end")) {
+        *(uint32_t *)out_value = element->gradient_end;
+    } else if (wx_property_equals(property, "shadow-offset-x")) {
+        *(int *)out_value = element->shadow_offset_x;
+    } else if (wx_property_equals(property, "shadow-offset-y")) {
+        *(int *)out_value = element->shadow_offset_y;
+    } else if (wx_property_equals(property, "shadow-blur")) {
+        *(int *)out_value = element->shadow_blur;
+    } else if (wx_property_equals(property, "shadow-spread")) {
+        *(int *)out_value = element->shadow_spread;
+    } else if (wx_property_equals(property, "shadow-color")) {
+        *(uint32_t *)out_value = element->shadow_color;
     } else if (wx_property_equals(property, "image-width")) {
         *(int *)out_value = element->image_width;
     } else if (wx_property_equals(property, "image-height")) {

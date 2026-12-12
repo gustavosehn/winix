@@ -1,8 +1,11 @@
-ccflags-y += -std=c++17 -ffreestanding -fno-exceptions -fno-rtti -fno-threadsafe-statics -O2
+ccflags-y += -std=c++17 -ffreestanding -fno-exceptions -fno-rtti -fno-threadsafe-statics -fno-stack-protector -fno-pic -fomit-frame-pointer -fno-unwind-tables -fno-asynchronous-unwind-tables -ffunction-sections -fdata-sections -O2
 
 wx-y := core/wx_core.o \
 	core/wx_line.o \
+	core/wx_container.o \
 	core/backend/wx_raster.o \
+	core/backend/gradient/wx_gradient.o \
+	core/backend/shadow/wx_shadow.o \
 	core/properties/wx_properties.o \
 	compositor/globals.o \
 	compositor/wx_compositor.o \
