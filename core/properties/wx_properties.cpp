@@ -164,7 +164,18 @@ int wx_core_edit_property(wx_element *element, const char *property, va_list arg
                 element->text = copy;
             }
         }
-    } else if (wx_property_equals(property, "parent") || wx_property_equals(property, "absolute-x") || wx_property_equals(property, "absolute-y") || wx_property_equals(property, "draggable") || wx_property_equals(property, "resizable") || wx_property_equals(property, "drag-hitbox") || wx_property_equals(property, "resize-hitbox") || wx_property_equals(property, "resize-corner-hitbox") || wx_property_equals(property, "min-width") || wx_property_equals(property, "min-height") || wx_property_equals(property, "max-width") || wx_property_equals(property, "max-height")) {
+    } else if (wx_property_equals(property, "parent")) {
+        const char *parent_name = va_arg(args, const char *);
+        status = wx_core_set_parent(element, parent_name);
+    } else if (wx_property_equals(property, "absolute-x")) {
+        int value = va_arg(args, int);
+        int parent_x = wx_core_absolute_x(element) - element->x;
+        element->x = value - parent_x;
+    } else if (wx_property_equals(property, "absolute-y")) {
+        int value = va_arg(args, int);
+        int parent_y = wx_core_absolute_y(element) - element->y;
+        element->y = value - parent_y;
+    } else if (wx_property_equals(property, "draggable") || wx_property_equals(property, "resizable") || wx_property_equals(property, "drag-hitbox") || wx_property_equals(property, "resize-hitbox") || wx_property_equals(property, "resize-corner-hitbox") || wx_property_equals(property, "min-width") || wx_property_equals(property, "min-height") || wx_property_equals(property, "max-width") || wx_property_equals(property, "max-height")) {
         status = WX_ERR_UNSUPPORTED;
     } else {
         status = WX_ERR_UNSUPPORTED;
@@ -182,10 +193,14 @@ int wx_core_get_property(const char *name, const char *property, void *out_value
     if (element == 0) {
         return WX_ERR_NOT_FOUND;
     }
-    if (wx_property_equals(property, "x") || wx_property_equals(property, "absolute-x")) {
+    if (wx_property_equals(property, "x")) {
         *(int *)out_value = element->x;
-    } else if (wx_property_equals(property, "y") || wx_property_equals(property, "absolute-y")) {
+    } else if (wx_property_equals(property, "absolute-x")) {
+        *(int *)out_value = wx_core_absolute_x(element);
+    } else if (wx_property_equals(property, "y")) {
         *(int *)out_value = element->y;
+    } else if (wx_property_equals(property, "absolute-y")) {
+        *(int *)out_value = wx_core_absolute_y(element);
     } else if (wx_property_equals(property, "width")) {
         *(int *)out_value = element->width;
     } else if (wx_property_equals(property, "height")) {

@@ -54,7 +54,7 @@ int wx_get_mouse_x(const char *name)
     if (element == 0) {
         return 0;
     }
-    return mouse_x - element->x;
+    return mouse_x - wx_core_absolute_x(element);
 }
 
 int wx_get_mouse_y(const char *name)
@@ -63,7 +63,7 @@ int wx_get_mouse_y(const char *name)
     if (element == 0) {
         return 0;
     }
-    return mouse_y - element->y;
+    return mouse_y - wx_core_absolute_y(element);
 }
 
 int wx_key_down(const char *key)

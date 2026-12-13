@@ -12,5 +12,7 @@ obj-y += material/circle/wx_circle.o
 obj-y += material/triangle/wx_triangle.o
 obj-y += material/hexagon/wx_hexagon.o
 obj-y += material/image/wx_image.o
+obj-y += material/image/wx_image_decode.o
 obj-y += material/text/wx_text.o
+obj-y += material/text/wx_font.o
 obj-y += lib/compat/wx_compat.o

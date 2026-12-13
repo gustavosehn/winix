@@ -21,8 +21,8 @@ Feature status:
       producing one giant `wx.o` via `ld -r`)
 - [x] Properties (except drag/resize behaviour) + Documentation, FAQ,
       CONTRIBUTING, AGENTS, CLAUDE, README, SECURITY
-- [ ] Images (PNG/JPG/SVG) and text with custom `.ttf` fonts
-- [ ] Containers, parent/child inherited positioning, overflow clipping
+- [x] Images (PNG/JPG/SVG) and text with custom `.ttf` fonts
+- [x] Containers, parent/child inherited positioning, overflow clipping
 - [ ] Gradients, box shadow, antialiasing refinement
 - [ ] Blur and backdrop blur
 - [ ] Keyframe animations

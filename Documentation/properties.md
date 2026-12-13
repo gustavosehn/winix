@@ -16,7 +16,7 @@ Properties are set with `wx_edit_<type>(name, property, ...)` and read with
 | `opacity` | `int` | Clamped to `0..255`; multiplies existing alpha. |
 | `borderradius` | `int, int, int, int` | Top-left, top-right, bottom-right, bottom-left. Negatives clamp to 0. |
 | `thickness` | `int >= 0` | Line thickness. |
-| `overflow` | `WX_OVERFLOW_HIDDEN` or `WX_OVERFLOW_VISIBLE` | Stored now; clipping arrives with hierarchy support. |
+| `overflow` | `WX_OVERFLOW_HIDDEN` or `WX_OVERFLOW_VISIBLE` | Clips descendants (including rounded corners) when set to hidden. |
 | `origin` | `int 0..8` (`wx_origin`) | Stored now. |
 | `scale` | `double > 0` | Stored now. |
 | `rotation` | `double` (degrees) | Stored now. |
@@ -27,7 +27,9 @@ Properties are set with `wx_edit_<type>(name, property, ...)` and read with
 | `blur` | `int >= 0` | Stored now. |
 | `backdrop-blur` | `int >= 0` | Stored now. |
 | `font-size` | `int > 0` | Stored now. |
-| `text` | `const char *` | Text elements only. Stored now. |
+| `text` | `const char *` | Text elements only. |
+| `parent` | `const char *` name, or `NULL` to detach | Sets the parent element. Cycles are rejected. |
+| `absolute-x`, `absolute-y` | `int` | Sets the position in screen coordinates, accounting for the parent chain. As getters they report the absolute position. |
 
 ## Getters
 
@@ -39,15 +41,12 @@ writing an `int`, `scale`, `rotation` and the angle properties writing a
 `gradient-start`, `gradient-end`, `shadow-color`) writing a `uint32_t`,
 `borderradius` writing `int[4]`, and `text` writing a `const char *`.
 
-`absolute-x` and `absolute-y` currently mirror `x` and `y` because
-hierarchy is not active yet.
 
 ## Reserved for later work
 
 These names are recognized but currently return `WX_ERR_UNSUPPORTED` when
 edited:
 
-- `parent`, `absolute-x`, `absolute-y` (editing)
 - `draggable`, `resizable`
 - `drag-hitbox`, `resize-hitbox`, `resize-corner-hitbox`
 - `min-width`, `min-height`, `max-width`, `max-height`

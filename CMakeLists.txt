@@ -16,7 +16,9 @@ set(WX_SRCS
     material/triangle/wx_triangle.cpp
     material/hexagon/wx_hexagon.cpp
     material/image/wx_image.cpp
+    material/image/wx_image_decode.cpp
     material/text/wx_text.cpp
+    material/text/wx_font.cpp
     lib/compat/wx_compat.cpp
 )
 

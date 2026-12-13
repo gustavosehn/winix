@@ -14,7 +14,9 @@ SRCS := core/wx_core.cpp \
 	material/triangle/wx_triangle.cpp \
 	material/hexagon/wx_hexagon.cpp \
 	material/image/wx_image.cpp \
+	material/image/wx_image_decode.cpp \
 	material/text/wx_text.cpp \
+	material/text/wx_font.cpp \
 	lib/compat/wx_compat.cpp
 
 VPATH := core core/backend core/properties compositor animations material/rectangle material/circle material/triangle material/hexagon material/image material/text lib/compat
@@ -28,7 +30,7 @@ else
 CXX := i686-elf-g++
 LD := i686-elf-ld
 BUILD := build/32
-CXXFLAGS := -std=c++17 -m32 -ffreestanding -fno-exceptions -fno-rtti -fno-threadsafe-statics -nostdlib -O2 -Wall -Wextra -DWINIX_USE_COMPAT_STUBS -Iapi/c -Icompositor -Icore
+CXXFLAGS := -std=c++17 -m32 -ffreestanding -fno-exceptions -fno-rtti -fno-threadsafe-statics -nostdlib -O2 -Wall -Wextra -DWINIX_USE_COMPAT_STUBS -Iapi/c -Icompositor -Icore -Ilib/compat
 endif
 
 BUILD_WIN := $(subst /,\\,$(BUILD))

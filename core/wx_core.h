@@ -70,6 +70,11 @@ struct wx_element {
     char *image_path;
     char *text;
     char *font_path;
+    void *font;
+    void *font_data;
+    void *glyph_cache;
+    int glyph_cache_count;
+    int glyph_cache_capacity;
     int font_size;
     int draggable;
     int resizable;
@@ -90,7 +95,12 @@ struct wx_element {
 };
 
 void *wx_core_alloc(size_t size);
+void *wx_core_realloc(void *ptr, size_t size);
 void wx_core_free(void *ptr);
+int wx_core_absolute_x(const wx_element *element);
+int wx_core_absolute_y(const wx_element *element);
+int wx_core_set_parent(wx_element *element, const char *parent_name);
+void wx_text_dispose(wx_element *element);
 int wx_core_init(const wx_init_config_t *config);
 void wx_core_shutdown(void);
 int wx_core_is_initialized(void);

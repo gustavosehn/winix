@@ -31,11 +31,35 @@ static void kernel_free(void *ptr)
     (void)ptr;
 }
 
+extern "C" const unsigned char font_data[];
+extern "C" const unsigned char font_data_end[];
+
+#include "logo_png.h"
+
+static int path_equals(const char *path, const char *expected)
+{
+    int i = 0;
+    while (path[i] != '\0' && expected[i] != '\0') {
+        if (path[i] != expected[i]) {
+            return 0;
+        }
+        i++;
+    }
+    return path[i] == expected[i];
+}
+
 static void kernel_read_file(const char *path, void **out_data, size_t *out_size)
 {
-    (void)path;
-    *out_data = 0;
-    *out_size = 0;
+    if (path_equals(path, "arial.ttf")) {
+        *out_data = (void *)font_data;
+        *out_size = (size_t)(font_data_end - font_data);
+    } else if (path_equals(path, "logo.png")) {
+        *out_data = (void *)logo_png;
+        *out_size = sizeof(logo_png);
+    } else {
+        *out_data = 0;
+        *out_size = 0;
+    }
 }
 
 static void kernel_flush(const uint32_t *pixels, int width, int height, int stride, int x, int y, int dirty_width, int dirty_height)
@@ -282,21 +306,53 @@ extern "C" void kernel_main(uint32_t *multiboot_info)
     wx_new_container("main_window", 202, 120, 620, 400, 2, 0x23234DFFU);
     wx_edit_container("main_window", "borderradius", 24, 24, 24, 24);
     wx_edit_container("main_window", "outline", 2, 45.0, (uint32_t)0xF38BA8FFU, (uint32_t)0x89B4FAFFU);
-    wx_new_rectangle("main_topbar", 222, 140, 580, 46, 3, 0x2C2C5EFFU);
+    wx_edit_container("main_window", "overflow", WX_OVERFLOW_HIDDEN);
+    wx_new_rectangle("main_topbar", 20, 20, 580, 46, 3, 0x2C2C5EFFU);
     wx_edit_rectangle("main_topbar", "borderradius", 23, 23, 23, 23);
-    wx_new_circle("btn_close", 240, 156, 15, 15, 4, 0xFF5F57FFU);
-    wx_new_circle("btn_minimize", 264, 156, 15, 15, 4, 0xFEBC2EFFU);
-    wx_new_circle("btn_maximize", 288, 156, 15, 15, 4, 0x28C840FFU);
-    wx_new_rectangle("sidebar", 222, 206, 170, 300, 3, 0x1B1B40FFU);
+    wx_edit_rectangle("main_topbar", "parent", "main_window");
+    wx_new_circle("btn_close", 18, 16, 15, 15, 4, 0xFF5F57FFU);
+    wx_edit_circle("btn_close", "parent", "main_topbar");
+    wx_new_circle("btn_minimize", 42, 16, 15, 15, 4, 0xFEBC2EFFU);
+    wx_edit_circle("btn_minimize", "parent", "main_topbar");
+    wx_new_circle("btn_maximize", 66, 16, 15, 15, 4, 0x28C840FFU);
+    wx_edit_circle("btn_maximize", "parent", "main_topbar");
+    wx_new_text("main_title", 94, 14, 4, "arial.ttf", 16, 0xF5F5F5FFU, "WINIX TERMINAL");
+    wx_edit_text("main_title", "parent", "main_topbar");
+    wx_new_rectangle("sidebar", 20, 86, 170, 300, 3, 0x1B1B40FFU);
     wx_edit_rectangle("sidebar", "borderradius", 20, 20, 20, 20);
-    wx_new_rectangle("nav_home", 234, 222, 146, 32, 4, 0x34346AFFU);
-    wx_edit_rectangle("nav_home", "borderradius", 16, 16, 16, 16);
-    wx_new_rectangle("nav_files", 234, 262, 146, 32, 4, 0x23234DFFU);
-    wx_edit_rectangle("nav_files", "borderradius", 16, 16, 16, 16);
-    wx_new_rectangle("nav_code", 234, 302, 146, 32, 4, 0x23234DFFU);
-    wx_edit_rectangle("nav_code", "borderradius", 16, 16, 16, 16);
-    wx_new_rectangle("content", 412, 206, 390, 300, 3, 0x1B1B40FFU);
+    wx_edit_rectangle("sidebar", "parent", "main_window");
+    const char *nav_labels[3] = {"HOME", "FILES", "CODE"};
+    for (int i = 0; i < 3; i++) {
+        char bg_name[16];
+        char text_name[16];
+        const char *bg_prefix = "nav_bg";
+        const char *text_prefix = "nav_text";
+        int pos = 0;
+        while (bg_prefix[pos] != '\0') {
+            bg_name[pos] = bg_prefix[pos];
+            pos++;
+        }
+        bg_name[pos++] = (char)('0' + i);
+        bg_name[pos] = '\0';
+        pos = 0;
+        while (text_prefix[pos] != '\0') {
+            text_name[pos] = text_prefix[pos];
+            pos++;
+        }
+        text_name[pos++] = (char)('0' + i);
+        text_name[pos] = '\0';
+        wx_new_rectangle(bg_name, 12, 16 + i * 40, 146, 32, 4, i == 0 ? 0x34346AFFU : 0x23234DFFU);
+        wx_edit_rectangle(bg_name, "borderradius", 16, 16, 16, 16);
+        wx_edit_rectangle(bg_name, "parent", "sidebar");
+        wx_new_text(text_name, 14, 8, 5, "arial.ttf", 12, 0xF5F5F5FFU, nav_labels[i]);
+        wx_edit_text(text_name, "parent", bg_name);
+    }
+    wx_new_image("logo", 20, 190, 130, 90, 4, "logo.png");
+    wx_edit_image("logo", "borderradius", 16, 16, 16, 16);
+    wx_edit_image("logo", "parent", "sidebar");
+    wx_new_rectangle("content", 210, 86, 390, 300, 3, 0x1B1B40FFU);
     wx_edit_rectangle("content", "borderradius", 20, 20, 20, 20);
+    wx_edit_rectangle("content", "parent", "main_window");
     const int line_widths[6] = {180, 260, 120, 300, 210, 150};
     const uint32_t line_colors[6] = {0x89B4FAFFU, 0xF38BA8FFU, 0xA6E3A1FFU, 0xF9E2AFFFU, 0x89B4FAFFU, 0xFAB387FFU};
     for (int i = 0; i < 6; i++) {
@@ -309,21 +365,29 @@ extern "C" void kernel_main(uint32_t *multiboot_info)
         }
         name[pos++] = (char)('0' + i);
         name[pos] = '\0';
-        wx_new_rectangle(name, 432, 230 + i * 34, line_widths[i], 10, 4, line_colors[i]);
+        wx_new_rectangle(name, 20, 24 + i * 34, line_widths[i], 10, 4, line_colors[i]);
         wx_edit_rectangle(name, "borderradius", 5, 5, 5, 5);
+        wx_edit_rectangle(name, "parent", "content");
     }
-    wx_new_circle("logo_disc", 258, 380, 90, 90, 4, 0x89B4FAFFU);
     wx_new_container("small_window", 84, 452, 340, 208, 5, 0x23234DFFU);
     wx_edit_container("small_window", "borderradius", 24, 24, 24, 24);
     wx_edit_container("small_window", "outline", 2, 120.0, (uint32_t)0xF38BA8FFU, (uint32_t)0x89B4FAFFU);
-    wx_new_rectangle("small_topbar", 100, 468, 308, 38, 6, 0x2C2C5EFFU);
+    wx_edit_container("small_window", "overflow", WX_OVERFLOW_HIDDEN);
+    wx_new_rectangle("small_topbar", 16, 16, 308, 38, 6, 0x2C2C5EFFU);
     wx_edit_rectangle("small_topbar", "borderradius", 19, 19, 19, 19);
-    wx_new_rectangle("progress_track", 112, 540, 220, 12, 6, 0x34346AFFU);
+    wx_edit_rectangle("small_topbar", "parent", "small_window");
+    wx_new_text("small_title", 16, 10, 7, "arial.ttf", 14, 0xF5F5F5FFU, "HELLO WINDOW");
+    wx_edit_text("small_title", "parent", "small_topbar");
+    wx_new_rectangle("progress_track", 28, 88, 220, 12, 6, 0x34346AFFU);
     wx_edit_rectangle("progress_track", "borderradius", 6, 6, 6, 6);
-    wx_new_rectangle("progress", 112, 540, 24, 12, 7, 0xA6E3A1FFU);
+    wx_edit_rectangle("progress_track", "parent", "small_window");
+    wx_new_rectangle("progress", 28, 88, 24, 12, 7, 0xA6E3A1FFU);
     wx_edit_rectangle("progress", "borderradius", 6, 6, 6, 6);
-    wx_new_triangle("triangle", 246, 540, 64, 54, 6, 0xF9E2AFFFU);
-    wx_new_hexagon("hexagon", 246, 604, 58, 48, 6, 0x89B4FAFFU);
+    wx_edit_rectangle("progress", "parent", "small_window");
+    wx_new_triangle("triangle", 162, 88, 64, 54, 6, 0xF9E2AFFFU);
+    wx_edit_triangle("triangle", "parent", "small_window");
+    wx_new_hexagon("hexagon", 162, 152, 58, 48, 6, 0x89B4FAFFU);
+    wx_edit_hexagon("hexagon", "parent", "small_window");
     wx_new_line("diagonal", 30, 620, 140, 110, 2, 3, 0xF38BA8FFU);
     wx_new_rectangle("dock", 312, 696, 400, 52, 6, 0x23234DFFU);
     wx_edit_rectangle("dock", "borderradius", 26, 26, 26, 26);

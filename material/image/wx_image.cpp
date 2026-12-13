@@ -4,6 +4,7 @@
  */
 #include "../../api/c/wx.h"
 #include "../../core/wx_core.h"
+#include "wx_image_decode.h"
 
 void wx_new_image(const char *name, int x, int y, int width, int height, int depth, const char *path)
 {
@@ -14,6 +15,14 @@ void wx_new_image(const char *name, int x, int y, int width, int height, int dep
     wx_element *element = wx_core_find(name);
     if (element != 0) {
         element->image_path = wx_core_copy_string(path);
+        uint32_t *pixels = 0;
+        int decoded_width = 0;
+        int decoded_height = 0;
+        if (wx_image_decode(path, &pixels, &decoded_width, &decoded_height) == WX_OK) {
+            element->image_pixels = pixels;
+            element->image_width = decoded_width;
+            element->image_height = decoded_height;
+        }
     }
 }
 

@@ -56,6 +56,27 @@ static inline int wx_raster_point_in_rounded(int px, int py, int x, int y, int w
     return dx * dx + dy * dy <= limit * limit;
 }
 
+struct wx_clip {
+    int x;
+    int y;
+    int width;
+    int height;
+    int rounded;
+    int rx;
+    int ry;
+    int rw;
+    int rh;
+    int radii[4];
+};
+
+static inline int wx_raster_point_in_clip(const wx_clip *clip, int px, int py)
+{
+    if (clip == 0 || !clip->rounded) {
+        return 1;
+    }
+    return wx_raster_point_in_rounded(px, py, clip->rx, clip->ry, clip->rw, clip->rh, clip->radii);
+}
+
 static inline void wx_raster_blend_pixel(uint32_t *__restrict__ framebuffer, int framebuffer_width, int x, int y, uint32_t color_rgba)
 {
     uint32_t alpha = color_rgba & 0xFFU;
@@ -103,12 +124,13 @@ static inline void wx_raster_blend_pixel(uint32_t *__restrict__ framebuffer, int
 }
 
 void wx_raster_clear_rect(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, int x, int y, int width, int height);
-void wx_raster_fill_rectangle(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, int clip_x, int clip_y, int clip_width, int clip_height, int x, int y, int width, int height, uint32_t color_rgba);
-void wx_raster_fill_rounded_rectangle(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, int clip_x, int clip_y, int clip_width, int clip_height, int x, int y, int width, int height, const int *border_radius, uint32_t color_rgba);
-void wx_raster_fill_circle(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, int clip_x, int clip_y, int clip_width, int clip_height, int x, int y, int width, int height, uint32_t color_rgba);
-void wx_raster_fill_triangle(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, int clip_x, int clip_y, int clip_width, int clip_height, int x, int y, int width, int height, uint32_t color_rgba);
-void wx_raster_fill_hexagon(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, int clip_x, int clip_y, int clip_width, int clip_height, int x, int y, int width, int height, uint32_t color_rgba);
-void wx_raster_draw_line(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, int clip_x, int clip_y, int clip_width, int clip_height, int x, int y, int width, int height, int thickness, uint32_t color_rgba);
-void wx_raster_draw_outline(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, int clip_x, int clip_y, int clip_width, int clip_height, int x, int y, int width, int height, const int *border_radius, int offset, int thickness, double angle_degrees, uint32_t color_start, uint32_t color_end);
+void wx_raster_fill_rectangle(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_clip *clip, int x, int y, int width, int height, uint32_t color_rgba);
+void wx_raster_fill_rounded_rectangle(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_clip *clip, int x, int y, int width, int height, const int *border_radius, uint32_t color_rgba);
+void wx_raster_fill_circle(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_clip *clip, int x, int y, int width, int height, uint32_t color_rgba);
+void wx_raster_fill_triangle(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_clip *clip, int x, int y, int width, int height, uint32_t color_rgba);
+void wx_raster_fill_hexagon(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_clip *clip, int x, int y, int width, int height, uint32_t color_rgba);
+void wx_raster_draw_line(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_clip *clip, int x, int y, int width, int height, int thickness, uint32_t color_rgba);
+void wx_raster_draw_outline(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_clip *clip, int x, int y, int width, int height, const int *border_radius, int offset, int thickness, double angle_degrees, uint32_t color_start, uint32_t color_end);
+void wx_raster_draw_image(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_clip *clip, const uint32_t *pixels, int image_width, int image_height, int x, int y, int width, int height, const int *border_radius, int opacity);
 
 #endif

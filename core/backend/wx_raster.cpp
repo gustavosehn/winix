@@ -108,47 +108,49 @@ void wx_raster_clear_rect(uint32_t *__restrict__ framebuffer, int framebuffer_wi
     }
 }
 
-void wx_raster_fill_rectangle(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, int clip_x, int clip_y, int clip_width, int clip_height, int x, int y, int width, int height, uint32_t color_rgba)
+void wx_raster_fill_rectangle(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_clip *clip, int x, int y, int width, int height, uint32_t color_rgba)
 {
     int x0 = 0;
     int y0 = 0;
     int x1 = 0;
     int y1 = 0;
-    if (!wx_raster_clip_bounds(framebuffer_width, framebuffer_height, clip_x, clip_y, clip_width, clip_height, x, y, width, height, &x0, &y0, &x1, &y1)) {
+    if (!wx_raster_clip_bounds(framebuffer_width, framebuffer_height, clip->x, clip->y, clip->width, clip->height, x, y, width, height, &x0, &y0, &x1, &y1)) {
         return;
     }
     for (int py = y0; py < y1; py++) {
         for (int px = x0; px < x1; px++) {
-            wx_raster_blend_pixel(framebuffer, framebuffer_width, px, py, color_rgba);
-        }
-    }
-}
-
-void wx_raster_fill_rounded_rectangle(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, int clip_x, int clip_y, int clip_width, int clip_height, int x, int y, int width, int height, const int *border_radius, uint32_t color_rgba)
-{
-    int x0 = 0;
-    int y0 = 0;
-    int x1 = 0;
-    int y1 = 0;
-    if (!wx_raster_clip_bounds(framebuffer_width, framebuffer_height, clip_x, clip_y, clip_width, clip_height, x, y, width, height, &x0, &y0, &x1, &y1)) {
-        return;
-    }
-    for (int py = y0; py < y1; py++) {
-        for (int px = x0; px < x1; px++) {
-            if (wx_raster_point_in_rounded(px, py, x, y, width, height, border_radius)) {
+            if (wx_raster_point_in_clip(clip, px, py)) {
                 wx_raster_blend_pixel(framebuffer, framebuffer_width, px, py, color_rgba);
             }
         }
     }
 }
 
-void wx_raster_fill_circle(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, int clip_x, int clip_y, int clip_width, int clip_height, int x, int y, int width, int height, uint32_t color_rgba)
+void wx_raster_fill_rounded_rectangle(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_clip *clip, int x, int y, int width, int height, const int *border_radius, uint32_t color_rgba)
 {
     int x0 = 0;
     int y0 = 0;
     int x1 = 0;
     int y1 = 0;
-    if (!wx_raster_clip_bounds(framebuffer_width, framebuffer_height, clip_x, clip_y, clip_width, clip_height, x, y, width, height, &x0, &y0, &x1, &y1)) {
+    if (!wx_raster_clip_bounds(framebuffer_width, framebuffer_height, clip->x, clip->y, clip->width, clip->height, x, y, width, height, &x0, &y0, &x1, &y1)) {
+        return;
+    }
+    for (int py = y0; py < y1; py++) {
+        for (int px = x0; px < x1; px++) {
+            if (wx_raster_point_in_rounded(px, py, x, y, width, height, border_radius) && wx_raster_point_in_clip(clip, px, py)) {
+                wx_raster_blend_pixel(framebuffer, framebuffer_width, px, py, color_rgba);
+            }
+        }
+    }
+}
+
+void wx_raster_fill_circle(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_clip *clip, int x, int y, int width, int height, uint32_t color_rgba)
+{
+    int x0 = 0;
+    int y0 = 0;
+    int x1 = 0;
+    int y1 = 0;
+    if (!wx_raster_clip_bounds(framebuffer_width, framebuffer_height, clip->x, clip->y, clip->width, clip->height, x, y, width, height, &x0, &y0, &x1, &y1)) {
         return;
     }
     int64_t center_x2 = 2LL * x + width;
@@ -162,20 +164,20 @@ void wx_raster_fill_circle(uint32_t *__restrict__ framebuffer, int framebuffer_w
         }
         for (int px = x0; px < x1; px++) {
             int64_t dx = (2LL * px + 1 - center_x2) * height;
-            if (dx * dx + dy2 <= limit * limit) {
+            if (dx * dx + dy2 <= limit * limit && wx_raster_point_in_clip(clip, px, py)) {
                 wx_raster_blend_pixel(framebuffer, framebuffer_width, px, py, color_rgba);
             }
         }
     }
 }
 
-void wx_raster_fill_triangle(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, int clip_x, int clip_y, int clip_width, int clip_height, int x, int y, int width, int height, uint32_t color_rgba)
+void wx_raster_fill_triangle(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_clip *clip, int x, int y, int width, int height, uint32_t color_rgba)
 {
     int x0 = 0;
     int y0 = 0;
     int x1 = 0;
     int y1 = 0;
-    if (!wx_raster_clip_bounds(framebuffer_width, framebuffer_height, clip_x, clip_y, clip_width, clip_height, x, y, width, height, &x0, &y0, &x1, &y1)) {
+    if (!wx_raster_clip_bounds(framebuffer_width, framebuffer_height, clip->x, clip->y, clip->width, clip->height, x, y, width, height, &x0, &y0, &x1, &y1)) {
         return;
     }
     int64_t ax = 2LL * x;
@@ -191,20 +193,20 @@ void wx_raster_fill_triangle(uint32_t *__restrict__ framebuffer, int framebuffer
             int64_t c1 = (bx - ax) * (sample_y - ay) - (by - ay) * (sample_x - ax);
             int64_t c2 = (cx - bx) * (sample_y - by) - (cy - by) * (sample_x - bx);
             int64_t c3 = (ax - cx) * (sample_y - cy) - (ay - cy) * (sample_x - cx);
-            if ((c1 >= 0 && c2 >= 0 && c3 >= 0) || (c1 <= 0 && c2 <= 0 && c3 <= 0)) {
+            if (((c1 >= 0 && c2 >= 0 && c3 >= 0) || (c1 <= 0 && c2 <= 0 && c3 <= 0)) && wx_raster_point_in_clip(clip, px, py)) {
                 wx_raster_blend_pixel(framebuffer, framebuffer_width, px, py, color_rgba);
             }
         }
     }
 }
 
-void wx_raster_fill_hexagon(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, int clip_x, int clip_y, int clip_width, int clip_height, int x, int y, int width, int height, uint32_t color_rgba)
+void wx_raster_fill_hexagon(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_clip *clip, int x, int y, int width, int height, uint32_t color_rgba)
 {
     int x0 = 0;
     int y0 = 0;
     int x1 = 0;
     int y1 = 0;
-    if (!wx_raster_clip_bounds(framebuffer_width, framebuffer_height, clip_x, clip_y, clip_width, clip_height, x, y, width, height, &x0, &y0, &x1, &y1)) {
+    if (!wx_raster_clip_bounds(framebuffer_width, framebuffer_height, clip->x, clip->y, clip->width, clip->height, x, y, width, height, &x0, &y0, &x1, &y1)) {
         return;
     }
     int64_t vx[6];
@@ -236,21 +238,21 @@ void wx_raster_fill_hexagon(uint32_t *__restrict__ framebuffer, int framebuffer_
                     negative = 1;
                 }
             }
-            if (!(positive && negative)) {
+            if (!(positive && negative) && wx_raster_point_in_clip(clip, px, py)) {
                 wx_raster_blend_pixel(framebuffer, framebuffer_width, px, py, color_rgba);
             }
         }
     }
 }
 
-void wx_raster_draw_line(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, int clip_x, int clip_y, int clip_width, int clip_height, int x, int y, int width, int height, int thickness, uint32_t color_rgba)
+void wx_raster_draw_line(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_clip *clip, int x, int y, int width, int height, int thickness, uint32_t color_rgba)
 {
     int x0 = 0;
     int y0 = 0;
     int x1 = 0;
     int y1 = 0;
     int expand = thickness > 1 ? thickness : 1;
-    if (!wx_raster_clip_bounds(framebuffer_width, framebuffer_height, clip_x, clip_y, clip_width, clip_height, x - expand, y - expand, width + 2 * expand + 1, height + 2 * expand + 1, &x0, &y0, &x1, &y1)) {
+    if (!wx_raster_clip_bounds(framebuffer_width, framebuffer_height, clip->x, clip->y, clip->width, clip->height, x - expand, y - expand, width + 2 * expand + 1, height + 2 * expand + 1, &x0, &y0, &x1, &y1)) {
         return;
     }
     int dx = width;
@@ -288,7 +290,7 @@ void wx_raster_draw_line(uint32_t *__restrict__ framebuffer, int framebuffer_wid
             int64_t diff_y = (int64_t)py - point_y;
             for (int px = stamp_x0; px < stamp_x1; px++) {
                 int64_t diff_x = (int64_t)px - point_x;
-                if (diff_x * diff_x + diff_y * diff_y <= radius2 || thickness <= 1) {
+                if ((diff_x * diff_x + diff_y * diff_y <= radius2 || thickness <= 1) && wx_raster_point_in_clip(clip, px, py)) {
                     wx_raster_blend_pixel(framebuffer, framebuffer_width, px, py, color_rgba);
                 }
             }
@@ -296,7 +298,7 @@ void wx_raster_draw_line(uint32_t *__restrict__ framebuffer, int framebuffer_wid
     }
 }
 
-void wx_raster_draw_outline(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, int clip_x, int clip_y, int clip_width, int clip_height, int x, int y, int width, int height, const int *border_radius, int offset, int thickness, double angle_degrees, uint32_t color_start, uint32_t color_end)
+void wx_raster_draw_outline(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_clip *clip, int x, int y, int width, int height, const int *border_radius, int offset, int thickness, double angle_degrees, uint32_t color_start, uint32_t color_end)
 {
     if (thickness <= 0) {
         return;
@@ -320,7 +322,7 @@ void wx_raster_draw_outline(uint32_t *__restrict__ framebuffer, int framebuffer_
     int y0 = 0;
     int x1 = 0;
     int y1 = 0;
-    if (!wx_raster_clip_bounds(framebuffer_width, framebuffer_height, clip_x, clip_y, clip_width, clip_height, outer_x, outer_y, outer_width, outer_height, &x0, &y0, &x1, &y1)) {
+    if (!wx_raster_clip_bounds(framebuffer_width, framebuffer_height, clip->x, clip->y, clip->width, clip->height, outer_x, outer_y, outer_width, outer_height, &x0, &y0, &x1, &y1)) {
         return;
     }
     double sine = 0.0;
@@ -370,8 +372,43 @@ void wx_raster_draw_outline(uint32_t *__restrict__ framebuffer, int framebuffer_
                 }
                 t256 = (int)(t * 255.0 + 0.5);
             }
-            wx_raster_blend_pixel(framebuffer, framebuffer_width, px, py, wx_raster_lerp_color(color_start, color_end, t256));
+            if (wx_raster_point_in_clip(clip, px, py)) {
+                wx_raster_blend_pixel(framebuffer, framebuffer_width, px, py, wx_raster_lerp_color(color_start, color_end, t256));
+            }
         }
     }
     (void)wx_raster_isqrt;
+}
+
+void wx_raster_draw_image(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_clip *clip, const uint32_t *pixels, int image_width, int image_height, int x, int y, int width, int height, const int *border_radius, int opacity)
+{
+    if (pixels == 0 || image_width <= 0 || image_height <= 0 || width <= 0 || height <= 0) {
+        return;
+    }
+    int x0 = 0;
+    int y0 = 0;
+    int x1 = 0;
+    int y1 = 0;
+    if (!wx_raster_clip_bounds(framebuffer_width, framebuffer_height, clip->x, clip->y, clip->width, clip->height, x, y, width, height, &x0, &y0, &x1, &y1)) {
+        return;
+    }
+    for (int py = y0; py < y1; py++) {
+        int src_y = (py - y) * image_height / height;
+        for (int px = x0; px < x1; px++) {
+            if (!wx_raster_point_in_rounded(px, py, x, y, width, height, border_radius)) {
+                continue;
+            }
+            if (!wx_raster_point_in_clip(clip, px, py)) {
+                continue;
+            }
+            int src_x = (px - x) * image_width / width;
+            uint32_t pixel = pixels[src_y * image_width + src_x];
+            uint32_t alpha = ((pixel >> 24) & 0xFFU) * (uint32_t)opacity / 255U;
+            if (alpha == 0U) {
+                continue;
+            }
+            uint32_t color = (((pixel >> 16) & 0xFFU) << 24) | (((pixel >> 8) & 0xFFU) << 16) | ((pixel & 0xFFU) << 8) | alpha;
+            wx_raster_blend_pixel(framebuffer, framebuffer_width, px, py, color);
+        }
+    }
 }

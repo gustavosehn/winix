@@ -18,19 +18,22 @@ Created and drawn today:
 ## Container
 
 `wx_new_container(name, x, y, width, height, depth, color_rgba)` behaves
-like a rectangle for drawing. Hierarchy (parents and inherited positions)
-is not active yet; see [properties.md](properties.md).
+like a rectangle for drawing and can parent other elements. See
+[properties.md](properties.md).
 
 ## Image
 
-`wx_new_image(name, x, y, width, height, depth, path)` creates the element
-and stores its path. Decoding PNG/JPG/SVG is not active yet.
+`wx_new_image(name, x, y, width, height, depth, path)` loads the file
+through the host `read_file` callback and decodes PNG, JPG or SVG into the
+element's pixel buffer. The decoded image is scaled to the element box
+when drawn.
 
 ## Text
 
 `wx_new_text(name, x, y, depth, font_path, font_size, color_rgba, text)`
-creates the element and stores the font path, string and font size.
-Drawing text with TTF fonts is not active yet.
+loads the TTF font through the host `read_file` callback and draws the
+string (UTF-8, with kerning). The element box is measured from the glyph
+advances, so text elements do not need a width or height at creation.
 
 ## Editing and removing
 

@@ -26,6 +26,13 @@ no rendering and no flushing.
 Colors enter the API as `0xRRGGBBAA`; the backbuffer stores
 `0xAARRGGBB`. Blending is straight-alpha "over" compositing.
 
+## Hierarchy
+
+Elements form trees through the `parent` property. A child's `x`/`y` are
+relative to its parent; absolute positions are resolved by walking the
+chain. Removing a parent removes its whole subtree. A container with
+hidden overflow clips its descendants to its own rounded rectangle.
+
 ## Host contract
 
 The host OS provides:
