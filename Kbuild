@@ -1,0 +1,16 @@
+obj-y += core/wx_core.o
+obj-y += core/wx_line.o
+obj-y += core/wx_container.o
+obj-y += core/backend/wx_raster.o
+obj-y += core/properties/wx_properties.o
+obj-y += compositor/globals.o
+obj-y += compositor/wx_compositor.o
+obj-y += compositor/wx_input.o
+obj-y += animations/wx_animation.o
+obj-y += material/rectangle/wx_rectangle.o
+obj-y += material/circle/wx_circle.o
+obj-y += material/triangle/wx_triangle.o
+obj-y += material/hexagon/wx_hexagon.o
+obj-y += material/image/wx_image.o
+obj-y += material/text/wx_text.o
+obj-y += lib/compat/wx_compat.o

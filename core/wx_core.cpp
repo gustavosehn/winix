@@ -1,0 +1,524 @@
+/*
+ * Winix Engine - Copyright (C) 2026 Gustavo Sehn
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#include "wx_core.h"
+
+#include "backend/wx_raster.h"
+
+#define WX_MAX_DIRTY_RECTS 16
+
+static wx_element wx_elements[WX_MAX_ELEMENTS];
+static uint32_t wx_next_sequence = 1U;
+static wx_init_config_t wx_config;
+static int wx_initialized = 0;
+static uint32_t *wx_backbuffer = 0;
+static int wx_screen_width = 0;
+static int wx_screen_height = 0;
+static int wx_dirty_count = 0;
+static uint64_t wx_profile_values[4];
+
+struct wx_dirty_rect {
+    int x;
+    int y;
+    int width;
+    int height;
+};
+
+static wx_dirty_rect wx_rects[WX_MAX_DIRTY_RECTS];
+
+static int wx_name_length(const char *name)
+{
+    int length = 0;
+    while (name[length] != '\0') {
+        length++;
+    }
+    return length;
+}
+
+static int wx_name_equals(const char *a, const char *b)
+{
+    int i = 0;
+    while (a[i] != '\0' && b[i] != '\0') {
+        if (a[i] != b[i]) {
+            return 0;
+        }
+        i++;
+    }
+    return a[i] == b[i];
+}
+
+static uint64_t wx_profile_rdtsc(void)
+{
+#if defined(__i386__) || defined(__x86_64__)
+    uint32_t low = 0;
+    uint32_t high = 0;
+    __asm__ volatile("rdtsc" : "=a"(low), "=d"(high));
+    return ((uint64_t)high << 32) | (uint64_t)low;
+#else
+    return 0;
+#endif
+}
+
+uint64_t wx_profile_cycles(int stage)
+{
+    if (stage < 0 || stage > 3) {
+        return 0;
+    }
+    return wx_profile_values[stage];
+}
+
+void wx_profile_reset(void)
+{
+    for (int i = 0; i < 4; i++) {
+        wx_profile_values[i] = 0;
+    }
+}
+
+void *wx_core_alloc(size_t size)
+{
+    if (wx_config.alloc == 0) {
+        return 0;
+    }
+    return wx_config.alloc(size);
+}
+
+void wx_core_free(void *ptr)
+{
+    if (ptr != 0 && wx_config.free_fn != 0) {
+        wx_config.free_fn(ptr);
+    }
+}
+
+const wx_init_config_t *wx_core_config(void)
+{
+    return &wx_config;
+}
+
+char *wx_core_copy_string(const char *text)
+{
+    if (text == 0) {
+        return 0;
+    }
+    int length = wx_name_length(text);
+    char *copy = (char *)wx_core_alloc((size_t)length + 1U);
+    if (copy == 0) {
+        return 0;
+    }
+    for (int i = 0; i <= length; i++) {
+        copy[i] = text[i];
+    }
+    return copy;
+}
+
+static void wx_clear_element(wx_element *element)
+{
+    for (int i = 0; i < WX_MAX_NAME_LENGTH; i++) {
+        element->name[i] = '\0';
+    }
+    element->visible = 0;
+    element->used = 0;
+    element->type = WX_EL_RECTANGLE;
+    element->x = 0;
+    element->y = 0;
+    element->width = 0;
+    element->height = 0;
+    element->depth = 0;
+    element->color_rgba = 0U;
+    element->thickness = 0;
+    element->sequence = 0U;
+    element->border_radius[0] = 0;
+    element->border_radius[1] = 0;
+    element->border_radius[2] = 0;
+    element->border_radius[3] = 0;
+    element->opacity = 255;
+    element->overflow = WX_OVERFLOW_VISIBLE;
+    element->origin = WX_ORIGIN_TOP_LEFT;
+    element->scale = 1.0;
+    element->rotation = 0.0;
+    element->outline_thickness = 0;
+    element->outline_offset = 0;
+    element->outline_angle = 0.0;
+    element->outline_start = 0U;
+    element->outline_end = 0U;
+    element->has_gradient = 0;
+    element->gradient_angle = 0.0;
+    element->gradient_start = 0U;
+    element->gradient_end = 0U;
+    element->has_shadow = 0;
+    element->shadow_offset_x = 0;
+    element->shadow_offset_y = 0;
+    element->shadow_blur = 0;
+    element->shadow_spread = 0;
+    element->shadow_color = 0U;
+    element->blur_radius = 0;
+    element->backdrop_blur = 0;
+    element->parent_index = -1;
+    element->first_child_index = -1;
+    element->next_sibling_index = -1;
+    element->image_pixels = 0;
+    element->image_width = 0;
+    element->image_height = 0;
+    element->image_path = 0;
+    element->text = 0;
+    element->font_path = 0;
+    element->font_size = 0;
+    element->draggable = 0;
+    element->resizable = 0;
+    element->drag_hitbox_offset_x = 0;
+    element->drag_hitbox_offset_y = 0;
+    element->drag_hitbox_width = 0;
+    element->drag_hitbox_height = 0;
+    element->drag_hitbox_custom = 0;
+    element->resize_hitbox_edge = 8;
+    element->resize_corner_hitbox = 14;
+    element->min_width = 0;
+    element->min_height = 0;
+    element->max_width = 0;
+    element->max_height = 0;
+    element->hovered_prev = 0;
+    element->hovered_entered = 0;
+    element->hovered_left = 0;
+}
+
+int wx_core_init(const wx_init_config_t *config)
+{
+    if (config == 0 || config->width <= 0 || config->height <= 0 || config->alloc == 0 || config->free_fn == 0 || config->flush == 0) {
+        return WX_ERR_INVALID_ARGUMENT;
+    }
+    if (wx_initialized) {
+        wx_core_shutdown();
+    }
+    wx_config = *config;
+    wx_screen_width = config->width;
+    wx_screen_height = config->height;
+    wx_backbuffer = (uint32_t *)wx_core_alloc((size_t)wx_screen_width * (size_t)wx_screen_height * sizeof(uint32_t));
+    if (wx_backbuffer == 0) {
+        return WX_ERR_INVALID_ARGUMENT;
+    }
+    for (int i = 0; i < wx_screen_width * wx_screen_height; i++) {
+        wx_backbuffer[i] = 0U;
+    }
+    for (int i = 0; i < WX_MAX_ELEMENTS; i++) {
+        wx_clear_element(&wx_elements[i]);
+    }
+    wx_next_sequence = 1U;
+    wx_dirty_count = 0;
+    wx_profile_reset();
+    wx_initialized = 1;
+    return WX_OK;
+}
+
+void wx_core_shutdown(void)
+{
+    for (int i = 0; i < WX_MAX_ELEMENTS; i++) {
+        wx_element *element = &wx_elements[i];
+        if (element->used) {
+            wx_core_free(element->image_path);
+            wx_core_free(element->text);
+            wx_core_free(element->font_path);
+            wx_core_free(element->image_pixels);
+            wx_clear_element(element);
+        }
+    }
+    wx_core_free(wx_backbuffer);
+    wx_backbuffer = 0;
+    wx_dirty_count = 0;
+    wx_initialized = 0;
+    wx_screen_width = 0;
+    wx_screen_height = 0;
+}
+
+int wx_core_is_initialized(void)
+{
+    return wx_initialized;
+}
+
+int wx_core_screen_width(void)
+{
+    return wx_screen_width;
+}
+
+int wx_core_screen_height(void)
+{
+    return wx_screen_height;
+}
+
+wx_element *wx_core_find(const char *name)
+{
+    if (name == 0) {
+        return 0;
+    }
+    for (int i = 0; i < WX_MAX_ELEMENTS; i++) {
+        if (wx_elements[i].used && wx_name_equals(wx_elements[i].name, name)) {
+            return &wx_elements[i];
+        }
+    }
+    return 0;
+}
+
+void wx_core_mark_rect(int x, int y, int width, int height)
+{
+    int x0 = x < 0 ? 0 : x;
+    int y0 = y < 0 ? 0 : y;
+    int x1 = x + width;
+    int y1 = y + height;
+    if (x1 > wx_screen_width) {
+        x1 = wx_screen_width;
+    }
+    if (y1 > wx_screen_height) {
+        y1 = wx_screen_height;
+    }
+    if (x1 <= x0 || y1 <= y0) {
+        return;
+    }
+    int merged_any = 0;
+    int i = 0;
+    while (i < wx_dirty_count) {
+        wx_dirty_rect *rect = &wx_rects[i];
+        int rect_x1 = rect->x + rect->width;
+        int rect_y1 = rect->y + rect->height;
+        int union_x0 = x0 < rect->x ? x0 : rect->x;
+        int union_y0 = y0 < rect->y ? y0 : rect->y;
+        int union_x1 = x1 > rect_x1 ? x1 : rect_x1;
+        int union_y1 = y1 > rect_y1 ? y1 : rect_y1;
+        int64_t union_area = (int64_t)(union_x1 - union_x0) * (int64_t)(union_y1 - union_y0);
+        int64_t sum_area = (int64_t)(x1 - x0) * (int64_t)(y1 - y0) + (int64_t)rect->width * (int64_t)rect->height;
+        if (x0 <= rect_x1 && x1 >= rect->x && y0 <= rect_y1 && y1 >= rect->y && union_area * 10 <= sum_area * 13) {
+            x0 = union_x0;
+            y0 = union_y0;
+            x1 = union_x1;
+            y1 = union_y1;
+            merged_any = 1;
+            wx_dirty_count--;
+            if (i != wx_dirty_count) {
+                wx_rects[i] = wx_rects[wx_dirty_count];
+            }
+        } else {
+            i++;
+        }
+    }
+    if (merged_any != 0) {
+        wx_rects[wx_dirty_count].x = x0;
+        wx_rects[wx_dirty_count].y = y0;
+        wx_rects[wx_dirty_count].width = x1 - x0;
+        wx_rects[wx_dirty_count].height = y1 - y0;
+        wx_dirty_count++;
+        return;
+    }
+    if (wx_dirty_count < WX_MAX_DIRTY_RECTS) {
+        wx_rects[wx_dirty_count].x = x0;
+        wx_rects[wx_dirty_count].y = y0;
+        wx_rects[wx_dirty_count].width = x1 - x0;
+        wx_rects[wx_dirty_count].height = y1 - y0;
+        wx_dirty_count++;
+        return;
+    }
+    int union_x0 = x0;
+    int union_y0 = y0;
+    int union_x1 = x1;
+    int union_y1 = y1;
+    for (int j = 0; j < wx_dirty_count; j++) {
+        if (wx_rects[j].x < union_x0) {
+            union_x0 = wx_rects[j].x;
+        }
+        if (wx_rects[j].y < union_y0) {
+            union_y0 = wx_rects[j].y;
+        }
+        if (wx_rects[j].x + wx_rects[j].width > union_x1) {
+            union_x1 = wx_rects[j].x + wx_rects[j].width;
+        }
+        if (wx_rects[j].y + wx_rects[j].height > union_y1) {
+            union_y1 = wx_rects[j].y + wx_rects[j].height;
+        }
+    }
+    wx_rects[0].x = union_x0;
+    wx_rects[0].y = union_y0;
+    wx_rects[0].width = union_x1 - union_x0;
+    wx_rects[0].height = union_y1 - union_y0;
+    wx_dirty_count = 1;
+}
+
+static int wx_paint_grow(const wx_element *element)
+{
+    int grow = 0;
+    if ((element->type == WX_EL_RECTANGLE || element->type == WX_EL_CONTAINER) && element->outline_thickness > 0) {
+        int expand = element->outline_offset + element->outline_thickness;
+        if (expand > grow) {
+            grow = expand;
+        }
+    }
+    if (element->has_shadow) {
+        int grow_x = (element->shadow_offset_x < 0 ? -element->shadow_offset_x : element->shadow_offset_x) + (element->shadow_spread > 0 ? element->shadow_spread : 0) + element->shadow_blur;
+        int grow_y = (element->shadow_offset_y < 0 ? -element->shadow_offset_y : element->shadow_offset_y) + (element->shadow_spread > 0 ? element->shadow_spread : 0) + element->shadow_blur;
+        int shadow_grow = grow_x > grow_y ? grow_x : grow_y;
+        if (shadow_grow > grow) {
+            grow = shadow_grow;
+        }
+    }
+    return grow;
+}
+
+void wx_core_mark_element_dirty(const wx_element *element)
+{
+    if (element == 0 || !element->used) {
+        return;
+    }
+    int grow = wx_paint_grow(element);
+    wx_core_mark_rect(element->x - grow, element->y - grow, element->width + 2 * grow, element->height + 2 * grow);
+}
+
+int wx_core_create(wx_element_type type, const char *name, int x, int y, int width, int height, int depth, uint32_t color_rgba, int thickness)
+{
+    if (!wx_initialized) {
+        return WX_ERR_NOT_INITIALIZED;
+    }
+    if (name == 0) {
+        return WX_ERR_INVALID_ARGUMENT;
+    }
+    int length = wx_name_length(name);
+    if (length <= 0 || length >= WX_MAX_NAME_LENGTH || width < 0 || height < 0 || thickness < 0) {
+        return WX_ERR_INVALID_ARGUMENT;
+    }
+    if (wx_core_find(name) != 0) {
+        return WX_ERR_INVALID_ARGUMENT;
+    }
+    for (int i = 0; i < WX_MAX_ELEMENTS; i++) {
+        if (!wx_elements[i].used) {
+            wx_element *element = &wx_elements[i];
+            wx_clear_element(element);
+            for (int n = 0; n < length; n++) {
+                element->name[n] = name[n];
+            }
+            element->name[length] = '\0';
+            element->type = type;
+            element->used = 1;
+            element->visible = 1;
+            element->x = x;
+            element->y = y;
+            element->width = width;
+            element->height = height;
+            element->depth = depth;
+            element->color_rgba = color_rgba;
+            element->thickness = thickness;
+            element->sequence = wx_next_sequence++;
+            wx_core_mark_element_dirty(element);
+            return WX_OK;
+        }
+    }
+    return WX_ERR_FULL;
+}
+
+int wx_core_remove(const char *name)
+{
+    wx_element *element = wx_core_find(name);
+    if (element == 0) {
+        return WX_ERR_NOT_FOUND;
+    }
+    wx_core_mark_element_dirty(element);
+    wx_core_free(element->image_path);
+    wx_core_free(element->text);
+    wx_core_free(element->font_path);
+    wx_core_free(element->image_pixels);
+    wx_clear_element(element);
+    return WX_OK;
+}
+
+static uint32_t wx_effective_color(const wx_element *element)
+{
+    uint32_t alpha = (element->color_rgba & 0xFFU) * (uint32_t)element->opacity / 255U;
+    return (element->color_rgba & 0xFFFFFF00U) | alpha;
+}
+
+static void wx_core_draw_element(wx_element *element, int clip_x, int clip_y, int clip_width, int clip_height)
+{
+    uint32_t color = wx_effective_color(element);
+    int has_radius = element->border_radius[0] > 0 || element->border_radius[1] > 0 || element->border_radius[2] > 0 || element->border_radius[3] > 0;
+    switch (element->type) {
+        case WX_EL_RECTANGLE:
+        case WX_EL_CONTAINER:
+            if (has_radius) {
+                wx_raster_fill_rounded_rectangle(wx_backbuffer, wx_screen_width, wx_screen_height, clip_x, clip_y, clip_width, clip_height, element->x, element->y, element->width, element->height, element->border_radius, color);
+            } else {
+                wx_raster_fill_rectangle(wx_backbuffer, wx_screen_width, wx_screen_height, clip_x, clip_y, clip_width, clip_height, element->x, element->y, element->width, element->height, color);
+            }
+            if (element->outline_thickness > 0) {
+                wx_raster_draw_outline(wx_backbuffer, wx_screen_width, wx_screen_height, clip_x, clip_y, clip_width, clip_height, element->x, element->y, element->width, element->height, element->border_radius, element->outline_offset, element->outline_thickness, element->outline_angle, (element->outline_start & 0xFFFFFF00U) | ((element->outline_start & 0xFFU) * (uint32_t)element->opacity / 255U), (element->outline_end & 0xFFFFFF00U) | ((element->outline_end & 0xFFU) * (uint32_t)element->opacity / 255U));
+            }
+            break;
+        case WX_EL_CIRCLE:
+            wx_raster_fill_circle(wx_backbuffer, wx_screen_width, wx_screen_height, clip_x, clip_y, clip_width, clip_height, element->x, element->y, element->width, element->height, color);
+            break;
+        case WX_EL_TRIANGLE:
+            wx_raster_fill_triangle(wx_backbuffer, wx_screen_width, wx_screen_height, clip_x, clip_y, clip_width, clip_height, element->x, element->y, element->width, element->height, color);
+            break;
+        case WX_EL_HEXAGON:
+            wx_raster_fill_hexagon(wx_backbuffer, wx_screen_width, wx_screen_height, clip_x, clip_y, clip_width, clip_height, element->x, element->y, element->width, element->height, color);
+            break;
+        case WX_EL_LINE:
+            wx_raster_draw_line(wx_backbuffer, wx_screen_width, wx_screen_height, clip_x, clip_y, clip_width, clip_height, element->x, element->y, element->width, element->height, element->thickness, color);
+            break;
+        default:
+            break;
+    }
+}
+
+int wx_core_render(void)
+{
+    if (!wx_initialized || wx_backbuffer == 0) {
+        return WX_ERR_NOT_INITIALIZED;
+    }
+    if (wx_dirty_count == 0) {
+        return WX_OK;
+    }
+    int order[WX_MAX_ELEMENTS];
+    int count = 0;
+    for (int i = 0; i < WX_MAX_ELEMENTS; i++) {
+        if (wx_elements[i].used) {
+            order[count] = i;
+            count++;
+        }
+    }
+    for (int i = 1; i < count; i++) {
+        int current = order[i];
+        int j = i - 1;
+        while (j >= 0) {
+            wx_element *a = &wx_elements[order[j]];
+            wx_element *b = &wx_elements[current];
+            int after = a->depth > b->depth || (a->depth == b->depth && a->sequence > b->sequence);
+            if (!after) {
+                break;
+            }
+            order[j + 1] = order[j];
+            j--;
+        }
+        order[j + 1] = current;
+    }
+    int rect_count = wx_dirty_count;
+    for (int r = 0; r < rect_count; r++) {
+        wx_dirty_rect dirty = wx_rects[r];
+        uint64_t profile_begin = wx_profile_rdtsc();
+        wx_raster_clear_rect(wx_backbuffer, wx_screen_width, wx_screen_height, dirty.x, dirty.y, dirty.width, dirty.height);
+        wx_profile_values[WX_PROFILE_CLEAR] += wx_profile_rdtsc() - profile_begin;
+        profile_begin = wx_profile_rdtsc();
+        for (int i = 0; i < count; i++) {
+            wx_element *element = &wx_elements[order[i]];
+            if (!element->visible) {
+                continue;
+            }
+            int grow = wx_paint_grow(element);
+            if (element->x + element->width + grow <= dirty.x || element->y + element->height + grow <= dirty.y || element->x - grow >= dirty.x + dirty.width || element->y - grow >= dirty.y + dirty.height) {
+                continue;
+            }
+            wx_core_draw_element(element, dirty.x, dirty.y, dirty.width, dirty.height);
+        }
+        wx_profile_values[WX_PROFILE_DRAW] += wx_profile_rdtsc() - profile_begin;
+        profile_begin = wx_profile_rdtsc();
+        if (wx_config.flush != 0) {
+            wx_config.flush(wx_backbuffer, wx_screen_width, wx_screen_height, wx_screen_width, dirty.x, dirty.y, dirty.width, dirty.height);
+        }
+        wx_profile_values[WX_PROFILE_FLUSH] += wx_profile_rdtsc() - profile_begin;
+    }
+    wx_dirty_count = 0;
+    return WX_OK;
+}

@@ -1,0 +1,9 @@
+menuconfig WINIX
+	bool "Winix Engine"
+	default y
+	help
+	  Bare-metal graphics and window engine in C++ with a
+	  C-compatible API, written to run smoothly on very
+	  weak computers. The host OS provides drivers, a
+	  framebuffer and allocators; Winix provides elements,
+	  properties, rendering and compositing.
