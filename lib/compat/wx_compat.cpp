@@ -16,8 +16,8 @@ extern "C" {
 
 __attribute__((weak)) void *memcpy(void *dst, const void *src, size_t count)
 {
-    unsigned char *d = (unsigned char *)dst;
-    const unsigned char *s = (const unsigned char *)src;
+    volatile unsigned char *d = (volatile unsigned char *)dst;
+    const volatile unsigned char *s = (const volatile unsigned char *)src;
     for (size_t i = 0; i < count; i++) {
         d[i] = s[i];
     }
@@ -26,8 +26,8 @@ __attribute__((weak)) void *memcpy(void *dst, const void *src, size_t count)
 
 __attribute__((weak)) void *memmove(void *dst, const void *src, size_t count)
 {
-    unsigned char *d = (unsigned char *)dst;
-    const unsigned char *s = (const unsigned char *)src;
+    volatile unsigned char *d = (volatile unsigned char *)dst;
+    const volatile unsigned char *s = (const volatile unsigned char *)src;
     if (d < s) {
         for (size_t i = 0; i < count; i++) {
             d[i] = s[i];
@@ -42,7 +42,7 @@ __attribute__((weak)) void *memmove(void *dst, const void *src, size_t count)
 
 __attribute__((weak)) void *memset(void *dst, int value, size_t count)
 {
-    unsigned char *d = (unsigned char *)dst;
+    volatile unsigned char *d = (volatile unsigned char *)dst;
     for (size_t i = 0; i < count; i++) {
         d[i] = (unsigned char)value;
     }

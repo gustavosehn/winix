@@ -33,6 +33,7 @@ int wx_core_edit_property(wx_element *element, const char *property, va_list arg
         return WX_ERR_INVALID_ARGUMENT;
     }
     wx_core_mark_element_dirty(element);
+    wx_core_invalidate_cache_chain(element);
     int status = WX_OK;
     if (wx_property_equals(property, "x")) {
         element->x = va_arg(args, int);

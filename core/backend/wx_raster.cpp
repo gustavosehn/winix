@@ -246,6 +246,16 @@ void wx_raster_fill_rectangle(uint32_t *__restrict__ framebuffer, int framebuffe
     }
     wx_grad_ctx ctx;
     wx_gradient_init(&ctx, gradient, x, y, width, height);
+    if (!ctx.enabled && (color_rgba & 0xFFU) == 255U && !clip->rounded) {
+        uint32_t pixel = 0xFF000000U | ((color_rgba & 0xFFFFFF00U) >> 8);
+        for (int py = y0; py < y1; py++) {
+            uint32_t *row = framebuffer + py * framebuffer_width;
+            for (int px = x0; px < x1; px++) {
+                row[px] = pixel;
+            }
+        }
+        return;
+    }
     for (int py = y0; py < y1; py++) {
         for (int px = x0; px < x1; px++) {
             if (wx_raster_point_in_clip(clip, px, py)) {

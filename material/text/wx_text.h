@@ -10,6 +10,6 @@
 #include "../../core/backend/wx_raster.h"
 #include "../../core/wx_core.h"
 
-void wx_text_draw(wx_element *element, uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_clip *clip);
+void wx_text_draw(wx_element *element, uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_clip *clip, int origin_x, int origin_y);
 
 #endif

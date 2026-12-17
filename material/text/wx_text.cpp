@@ -125,7 +125,7 @@ static void wx_text_measure(wx_element *element)
     }
 }
 
-void wx_text_draw(wx_element *element, uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_clip *clip)
+void wx_text_draw(wx_element *element, uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_clip *clip, int origin_x, int origin_y)
 {
     if (element == 0 || element->text == 0 || element->font_size <= 0) {
         return;
@@ -135,8 +135,8 @@ void wx_text_draw(wx_element *element, uint32_t *__restrict__ framebuffer, int f
     }
     wx_text_measure(element);
     stbtt_fontinfo *font = (stbtt_fontinfo *)element->font;
-    int abs_x = wx_core_absolute_x(element);
-    int abs_y = wx_core_absolute_y(element);
+    int abs_x = wx_core_absolute_x(element) - origin_x;
+    int abs_y = wx_core_absolute_y(element) - origin_y;
     float scale = stbtt_ScaleForPixelHeight(font, (float)element->font_size);
     int ascent = 0;
     int descent = 0;

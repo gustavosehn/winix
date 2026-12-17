@@ -223,6 +223,20 @@ int wx_compositor_drag_active(void)
     return wx_drag_index >= 0 ? 1 : 0;
 }
 
+static int wx_point_near_element(const wx_element *element)
+{
+    if (wx_point_in_element(element)) {
+        return 1;
+    }
+    if (element == 0 || !element->resizable) {
+        return 0;
+    }
+    int abs_x = wx_core_absolute_x(element);
+    int abs_y = wx_core_absolute_y(element);
+    int edge = element->resize_hitbox_edge;
+    return mouse_x >= abs_x - edge && mouse_x < abs_x + element->width + edge && mouse_y >= abs_y - edge && mouse_y < abs_y + element->height + edge;
+}
+
 static int wx_drag_hit(const wx_element *element)
 {
     int abs_x = wx_core_absolute_x(element);
@@ -336,6 +350,7 @@ void wx_compositor_update_input(void)
                 next_height = drag_element->max_height;
             }
             wx_core_mark_element_dirty(drag_element);
+            wx_core_invalidate_cache_chain(drag_element);
             drag_element->x = next_x;
             drag_element->y = next_y;
             drag_element->width = next_width;
@@ -350,7 +365,7 @@ void wx_compositor_update_input(void)
         uint32_t best_sequence = 0;
         for (int i = 0; i < wx_core_element_count(); i++) {
             wx_element *element = wx_core_element_at(i);
-            if (element == 0 || !wx_point_in_element(element)) {
+            if (element == 0 || !wx_point_near_element(element)) {
                 continue;
             }
             const wx_element *candidate = element;
@@ -358,7 +373,7 @@ void wx_compositor_update_input(void)
             while (candidate != 0 && guard < WX_MAX_ELEMENTS) {
                 int candidate_abs_x = wx_core_absolute_x(candidate);
                 int candidate_abs_y = wx_core_absolute_y(candidate);
-                int inside = mouse_x >= candidate_abs_x && mouse_x < candidate_abs_x + candidate->width && mouse_y >= candidate_abs_y && mouse_y < candidate_abs_y + candidate->height;
+                int inside = wx_point_near_element(candidate);
                 if (inside) {
                     int edges = candidate->resizable ? wx_resize_hit(candidate) : 0;
                     int mode = 0;
