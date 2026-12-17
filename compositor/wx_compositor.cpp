@@ -13,10 +13,6 @@ uint32_t wx_compositor_now_ms(void)
     return wx_now_ms_value;
 }
 
-void wx_compositor_update_input(void)
-{
-}
-
 int wx_init(const wx_init_config_t *config)
 {
     wx_now_ms_value = 0U;

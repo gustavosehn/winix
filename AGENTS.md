@@ -26,7 +26,7 @@ Feature status:
 - [x] Gradients, box shadow, antialiasing refinement
 - [ ] Blur and backdrop blur
 - [ ] Keyframe animations
-- [ ] Compositor input listeners, draggable/resizable
+- [x] Compositor input listeners, draggable/resizable
 - [ ] Flex/grid layout
 - [ ] Scroller, textbox/textarea, `textshell`
 

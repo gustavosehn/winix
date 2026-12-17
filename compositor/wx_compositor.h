@@ -9,5 +9,6 @@
 
 uint32_t wx_compositor_now_ms(void);
 void wx_compositor_update_input(void);
+int wx_compositor_drag_active(void);
 
 #endif

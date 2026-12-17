@@ -175,8 +175,75 @@ int wx_core_edit_property(wx_element *element, const char *property, va_list arg
         int value = va_arg(args, int);
         int parent_y = wx_core_absolute_y(element) - element->y;
         element->y = value - parent_y;
-    } else if (wx_property_equals(property, "draggable") || wx_property_equals(property, "resizable") || wx_property_equals(property, "drag-hitbox") || wx_property_equals(property, "resize-hitbox") || wx_property_equals(property, "resize-corner-hitbox") || wx_property_equals(property, "min-width") || wx_property_equals(property, "min-height") || wx_property_equals(property, "max-width") || wx_property_equals(property, "max-height")) {
-        status = WX_ERR_UNSUPPORTED;
+    } else if (wx_property_equals(property, "draggable")) {
+        element->draggable = va_arg(args, int) != 0;
+    } else if (wx_property_equals(property, "resizable")) {
+        int enabled = va_arg(args, int) != 0;
+        element->resizable = enabled;
+        if (enabled) {
+            if (element->min_width == 0) {
+                element->min_width = element->width;
+            }
+            if (element->min_height == 0) {
+                element->min_height = element->height;
+            }
+        }
+    } else if (wx_property_equals(property, "drag-hitbox")) {
+        int offset_x = va_arg(args, int);
+        int offset_y = va_arg(args, int);
+        int hitbox_width = va_arg(args, int);
+        int hitbox_height = va_arg(args, int);
+        if (hitbox_width < 0 || hitbox_height < 0) {
+            status = WX_ERR_INVALID_ARGUMENT;
+        } else {
+            element->drag_hitbox_offset_x = offset_x;
+            element->drag_hitbox_offset_y = offset_y;
+            element->drag_hitbox_width = hitbox_width;
+            element->drag_hitbox_height = hitbox_height;
+            element->drag_hitbox_custom = 1;
+        }
+    } else if (wx_property_equals(property, "resize-hitbox")) {
+        int value = va_arg(args, int);
+        if (value < 0) {
+            status = WX_ERR_INVALID_ARGUMENT;
+        } else {
+            element->resize_hitbox_edge = value;
+        }
+    } else if (wx_property_equals(property, "resize-corner-hitbox")) {
+        int value = va_arg(args, int);
+        if (value < 0) {
+            status = WX_ERR_INVALID_ARGUMENT;
+        } else {
+            element->resize_corner_hitbox = value;
+        }
+    } else if (wx_property_equals(property, "min-width")) {
+        int value = va_arg(args, int);
+        if (value < 0) {
+            status = WX_ERR_INVALID_ARGUMENT;
+        } else {
+            element->min_width = value;
+        }
+    } else if (wx_property_equals(property, "min-height")) {
+        int value = va_arg(args, int);
+        if (value < 0) {
+            status = WX_ERR_INVALID_ARGUMENT;
+        } else {
+            element->min_height = value;
+        }
+    } else if (wx_property_equals(property, "max-width")) {
+        int value = va_arg(args, int);
+        if (value < 0) {
+            status = WX_ERR_INVALID_ARGUMENT;
+        } else {
+            element->max_width = value;
+        }
+    } else if (wx_property_equals(property, "max-height")) {
+        int value = va_arg(args, int);
+        if (value < 0) {
+            status = WX_ERR_INVALID_ARGUMENT;
+        } else {
+            element->max_height = value;
+        }
     } else {
         status = WX_ERR_UNSUPPORTED;
     }
@@ -262,6 +329,24 @@ int wx_core_get_property(const char *name, const char *property, void *out_value
         *(int *)out_value = element->draggable;
     } else if (wx_property_equals(property, "resizable")) {
         *(int *)out_value = element->resizable;
+    } else if (wx_property_equals(property, "drag-hitbox")) {
+        int *values = (int *)out_value;
+        values[0] = element->drag_hitbox_offset_x;
+        values[1] = element->drag_hitbox_offset_y;
+        values[2] = element->drag_hitbox_width;
+        values[3] = element->drag_hitbox_height;
+    } else if (wx_property_equals(property, "resize-hitbox")) {
+        *(int *)out_value = element->resize_hitbox_edge;
+    } else if (wx_property_equals(property, "resize-corner-hitbox")) {
+        *(int *)out_value = element->resize_corner_hitbox;
+    } else if (wx_property_equals(property, "min-width")) {
+        *(int *)out_value = element->min_width;
+    } else if (wx_property_equals(property, "min-height")) {
+        *(int *)out_value = element->min_height;
+    } else if (wx_property_equals(property, "max-width")) {
+        *(int *)out_value = element->max_width;
+    } else if (wx_property_equals(property, "max-height")) {
+        *(int *)out_value = element->max_height;
     } else {
         return WX_ERR_UNSUPPORTED;
     }

@@ -34,8 +34,7 @@ links that single object into its final binary.
 
 ## Which features are not active yet?
 
-Blur, backdrop blur, keyframe animations, input listeners and
-drag/resize behaviour. Their API declarations and property
+Blur, backdrop blur and keyframe animations. Their API declarations and property
 names already exist in the public header; see
 [Documentation/properties.md](Documentation/properties.md) for what is
 stored versus drawn today.

@@ -308,6 +308,11 @@ extern "C" void kernel_main(uint32_t *multiboot_info)
     wx_edit_container("main_window", "borderradius", 24, 24, 24, 24);
     wx_edit_container("main_window", "outline", 2, 45.0, (uint32_t)0xF38BA8FFU, (uint32_t)0x89B4FAFFU);
     wx_edit_container("main_window", "overflow", WX_OVERFLOW_HIDDEN);
+    wx_edit_container("main_window", "draggable", 1);
+    wx_edit_container("main_window", "drag-hitbox", 20, 20, 580, 46);
+    wx_edit_container("main_window", "resizable", 1);
+    wx_edit_container("main_window", "min-width", 480);
+    wx_edit_container("main_window", "min-height", 300);
     wx_edit_container("main_window", "shadow", 10, 12, 24, 0, (uint32_t)0x000000AAU);
     wx_new_rectangle("main_topbar", 20, 20, 580, 46, 3, 0x2C2C5EFFU);
     wx_edit_rectangle("main_topbar", "borderradius", 23, 23, 23, 23);
@@ -375,6 +380,11 @@ extern "C" void kernel_main(uint32_t *multiboot_info)
     wx_edit_container("small_window", "borderradius", 24, 24, 24, 24);
     wx_edit_container("small_window", "outline", 2, 120.0, (uint32_t)0xF38BA8FFU, (uint32_t)0x89B4FAFFU);
     wx_edit_container("small_window", "overflow", WX_OVERFLOW_HIDDEN);
+    wx_edit_container("small_window", "draggable", 1);
+    wx_edit_container("small_window", "drag-hitbox", 16, 16, 308, 38);
+    wx_edit_container("small_window", "resizable", 1);
+    wx_edit_container("small_window", "min-width", 260);
+    wx_edit_container("small_window", "min-height", 170);
     wx_edit_container("small_window", "gradient", 45.0, (uint32_t)0x23235EFFU, (uint32_t)0x0D0D1CFFU);
     wx_edit_container("small_window", "shadow", 6, 8, 16, 0, (uint32_t)0x00000099U);
     wx_new_rectangle("small_topbar", 16, 16, 308, 38, 6, 0x2C2C5EFFU);

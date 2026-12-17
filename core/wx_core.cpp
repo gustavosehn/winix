@@ -285,6 +285,34 @@ int wx_core_screen_width(void)
     return wx_screen_width;
 }
 
+int wx_core_element_count(void)
+{
+    return WX_MAX_ELEMENTS;
+}
+
+wx_element *wx_core_element_at(int index)
+{
+    if (index < 0 || index >= WX_MAX_ELEMENTS || !wx_elements[index].used) {
+        return 0;
+    }
+    return &wx_elements[index];
+}
+
+static const wx_element *wx_parent_of(const wx_element *element);
+
+const wx_element *wx_core_parent(const wx_element *element)
+{
+    return wx_parent_of(element);
+}
+
+int wx_core_index_of(const wx_element *element)
+{
+    if (element == 0) {
+        return -1;
+    }
+    return (int)(element - wx_elements);
+}
+
 int wx_core_screen_height(void)
 {
     return wx_screen_height;

@@ -28,6 +28,13 @@ Properties are set with `wx_edit_<type>(name, property, ...)` and read with
 | `backdrop-blur` | `int >= 0` | Stored now. |
 | `font-size` | `int > 0` | Stored now. |
 | `text` | `const char *` | Text elements only. |
+| `draggable` | `int` | Enables dragging with the mouse. |
+| `drag-hitbox` | `int offset_x, int offset_y, int width, int height` | Custom drag region relative to the element. Default is the top 30px strip. |
+| `resizable` | `int` | Enables resizing from the edges/corners. Enabling it without a minimum captures the current size as the minimum. |
+| `resize-hitbox` | `int` | Edge thickness in pixels (default 8). |
+| `resize-corner-hitbox` | `int` | Corner size in pixels (default 14). |
+| `min-width`, `min-height` | `int >= 0` | Smallest size allowed when resizing. |
+| `max-width`, `max-height` | `int >= 0` | Largest size allowed when resizing; `0` means unlimited. |
 | `parent` | `const char *` name, or `NULL` to detach | Sets the parent element. Cycles are rejected. |
 | `absolute-x`, `absolute-y` | `int` | Sets the position in screen coordinates, accounting for the parent chain. As getters they report the absolute position. |
 
@@ -47,6 +54,3 @@ writing an `int`, `scale`, `rotation` and the angle properties writing a
 These names are recognized but currently return `WX_ERR_UNSUPPORTED` when
 edited:
 
-- `draggable`, `resizable`
-- `drag-hitbox`, `resize-hitbox`, `resize-corner-hitbox`
-- `min-width`, `min-height`, `max-width`, `max-height`

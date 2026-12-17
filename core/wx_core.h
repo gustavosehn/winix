@@ -124,5 +124,9 @@ void wx_core_mark_rect(int x, int y, int width, int height);
 int wx_core_render(void);
 const wx_init_config_t *wx_core_config(void);
 char *wx_core_copy_string(const char *text);
+int wx_core_element_count(void);
+wx_element *wx_core_element_at(int index);
+const wx_element *wx_core_parent(const wx_element *element);
+int wx_core_index_of(const wx_element *element);
 
 #endif
