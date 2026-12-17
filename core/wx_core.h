@@ -89,6 +89,14 @@ struct wx_element {
     int min_height;
     int max_width;
     int max_height;
+    void *shadow_slice;
+    int shadow_slice_width;
+    int shadow_slice_height;
+    int shadow_key_blur;
+    uint32_t shadow_key_color;
+    int shadow_key_radius[4];
+    uint32_t shadow_last_gen_ms;
+    int shadow_generated;
     int hovered_prev;
     int hovered_entered;
     int hovered_left;

@@ -4,14 +4,14 @@
  */
 #include "wx_raster.h"
 
-static int wx_raster_isqrt(int value)
+static int64_t wx_raster_isqrt64(uint64_t value)
 {
-    int result = 0;
-    int bit = 1 << 30;
+    uint64_t result = 0;
+    uint64_t bit = 1ULL << 62;
     while (bit > value) {
         bit >>= 2;
     }
-    while (bit != 0) {
+    while (bit != 0U) {
         if (value >= result + bit) {
             value -= result + bit;
             result = (result >> 1) + bit;
@@ -20,7 +20,7 @@ static int wx_raster_isqrt(int value)
         }
         bit >>= 2;
     }
-    return result;
+    return (int64_t)result;
 }
 
 static void wx_raster_sin_cos_degrees(double degrees, double *out_sine, double *out_cosine)
@@ -48,6 +48,133 @@ static void wx_raster_sin_cos_degrees(double degrees, double *out_sine, double *
     }
     *out_sine = sine;
     *out_cosine = cosine;
+}
+
+struct wx_grad_ctx {
+    int enabled;
+    double cosine;
+    double sine;
+    double center_x;
+    double center_y;
+    double min_projection;
+    double inv_range;
+    uint32_t start;
+    uint32_t end;
+};
+
+static void wx_gradient_init(wx_grad_ctx *ctx, const wx_gradient *gradient, int x, int y, int width, int height)
+{
+    ctx->enabled = gradient != 0 && gradient->enabled;
+    ctx->cosine = 1.0;
+    ctx->sine = 0.0;
+    ctx->center_x = x + width / 2.0;
+    ctx->center_y = y + height / 2.0;
+    ctx->min_projection = 0.0;
+    ctx->inv_range = 0.0;
+    ctx->start = 0U;
+    ctx->end = 0U;
+    if (!ctx->enabled) {
+        return;
+    }
+    wx_raster_sin_cos_degrees(gradient->angle, &ctx->sine, &ctx->cosine);
+    ctx->start = gradient->start;
+    ctx->end = gradient->end;
+    double corners_x[4];
+    double corners_y[4];
+    corners_x[0] = x;
+    corners_y[0] = y;
+    corners_x[1] = x + width;
+    corners_y[1] = y;
+    corners_x[2] = x;
+    corners_y[2] = y + height;
+    corners_x[3] = x + width;
+    corners_y[3] = y + height;
+    double min_projection = 0.0;
+    double max_projection = 0.0;
+    for (int i = 0; i < 4; i++) {
+        double projection = (corners_x[i] - ctx->center_x) * ctx->cosine + (corners_y[i] - ctx->center_y) * ctx->sine;
+        if (i == 0 || projection < min_projection) {
+            min_projection = projection;
+        }
+        if (i == 0 || projection > max_projection) {
+            max_projection = projection;
+        }
+    }
+    ctx->min_projection = min_projection;
+    double range = max_projection - min_projection;
+    ctx->inv_range = range > 0.0 ? 1.0 / range : 0.0;
+}
+
+static uint32_t wx_gradient_color(const wx_grad_ctx *ctx, uint32_t solid, int px, int py)
+{
+    if (!ctx->enabled || ctx->inv_range <= 0.0) {
+        return solid;
+    }
+    double projection = (px + 0.5 - ctx->center_x) * ctx->cosine + (py + 0.5 - ctx->center_y) * ctx->sine;
+    int t256 = (int)((projection - ctx->min_projection) * ctx->inv_range * 255.0 + 0.5);
+    if (t256 < 0) {
+        t256 = 0;
+    }
+    if (t256 > 255) {
+        t256 = 255;
+    }
+    int inverse = 255 - t256;
+    uint32_t red = (((ctx->start >> 24) & 0xFFU) * (uint32_t)inverse + ((ctx->end >> 24) & 0xFFU) * (uint32_t)t256 + 127U) / 255U;
+    uint32_t green = (((ctx->start >> 16) & 0xFFU) * (uint32_t)inverse + ((ctx->end >> 16) & 0xFFU) * (uint32_t)t256 + 127U) / 255U;
+    uint32_t blue = (((ctx->start >> 8) & 0xFFU) * (uint32_t)inverse + ((ctx->end >> 8) & 0xFFU) * (uint32_t)t256 + 127U) / 255U;
+    uint32_t alpha = ((ctx->start & 0xFFU) * (uint32_t)inverse + (ctx->end & 0xFFU) * (uint32_t)t256 + 127U) / 255U;
+    return (red << 24) | (green << 16) | (blue << 8) | alpha;
+}
+
+static void wx_raster_blend_coverage_value(uint32_t *__restrict__ framebuffer, int framebuffer_width, int px, int py, uint32_t color_rgba, int coverage)
+{
+    if (coverage <= 0) {
+        return;
+    }
+    if (coverage > 255) {
+        coverage = 255;
+    }
+    uint32_t alpha = (color_rgba & 0xFFU) * (uint32_t)coverage / 255U;
+    wx_raster_blend_pixel(framebuffer, framebuffer_width, px, py, (color_rgba & 0xFFFFFF00U) | alpha);
+}
+
+static int wx_raster_rounded_coverage(int px, int py, int x, int y, int width, int height, const int *border_radius)
+{
+    int64_t dx = 2LL * px + 1 - (2LL * x + width);
+    int64_t dy = 2LL * py + 1 - (2LL * y + height);
+    int corner = 0;
+    if (dx >= 0 && dy < 0) {
+        corner = 1;
+    } else if (dx >= 0 && dy >= 0) {
+        corner = 2;
+    } else if (dx < 0 && dy >= 0) {
+        corner = 3;
+    }
+    int radius = wx_raster_clamp_radius(border_radius[corner], width, height);
+    int64_t radius2 = 2LL * radius;
+    int64_t max_radius2 = width < height ? width : height;
+    if (radius2 > max_radius2) {
+        radius2 = max_radius2;
+    }
+    int64_t qx = (dx < 0 ? -dx : dx) - ((int64_t)width - radius2);
+    int64_t qy = (dy < 0 ? -dy : dy) - ((int64_t)height - radius2);
+    int64_t sdf2;
+    int64_t outer_x = qx > 0 ? qx : 0;
+    int64_t outer_y = qy > 0 ? qy : 0;
+    if (outer_x != 0 || outer_y != 0) {
+        sdf2 = wx_raster_isqrt64((uint64_t)(outer_x * outer_x + outer_y * outer_y)) - radius2;
+    } else {
+        int64_t inner = qx > qy ? qx : qy;
+        sdf2 = inner - radius2;
+    }
+    int64_t coverage = (1 - sdf2) * 127;
+    if (coverage < 0) {
+        coverage = 0;
+    }
+    if (coverage > 255) {
+        coverage = 255;
+    }
+    return (int)coverage;
 }
 
 static int wx_raster_clip_bounds(int framebuffer_width, int framebuffer_height, int clip_x, int clip_y, int clip_width, int clip_height, int x, int y, int width, int height, int *out_x0, int *out_y0, int *out_x1, int *out_y1)
@@ -108,7 +235,7 @@ void wx_raster_clear_rect(uint32_t *__restrict__ framebuffer, int framebuffer_wi
     }
 }
 
-void wx_raster_fill_rectangle(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_clip *clip, int x, int y, int width, int height, uint32_t color_rgba)
+void wx_raster_fill_rectangle(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_clip *clip, int x, int y, int width, int height, uint32_t color_rgba, const wx_gradient *gradient)
 {
     int x0 = 0;
     int y0 = 0;
@@ -117,16 +244,18 @@ void wx_raster_fill_rectangle(uint32_t *__restrict__ framebuffer, int framebuffe
     if (!wx_raster_clip_bounds(framebuffer_width, framebuffer_height, clip->x, clip->y, clip->width, clip->height, x, y, width, height, &x0, &y0, &x1, &y1)) {
         return;
     }
+    wx_grad_ctx ctx;
+    wx_gradient_init(&ctx, gradient, x, y, width, height);
     for (int py = y0; py < y1; py++) {
         for (int px = x0; px < x1; px++) {
             if (wx_raster_point_in_clip(clip, px, py)) {
-                wx_raster_blend_pixel(framebuffer, framebuffer_width, px, py, color_rgba);
+                wx_raster_blend_pixel(framebuffer, framebuffer_width, px, py, wx_gradient_color(&ctx, color_rgba, px, py));
             }
         }
     }
 }
 
-void wx_raster_fill_rounded_rectangle(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_clip *clip, int x, int y, int width, int height, const int *border_radius, uint32_t color_rgba)
+void wx_raster_fill_rounded_rectangle(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_clip *clip, int x, int y, int width, int height, const int *border_radius, uint32_t color_rgba, const wx_gradient *gradient)
 {
     int x0 = 0;
     int y0 = 0;
@@ -135,16 +264,19 @@ void wx_raster_fill_rounded_rectangle(uint32_t *__restrict__ framebuffer, int fr
     if (!wx_raster_clip_bounds(framebuffer_width, framebuffer_height, clip->x, clip->y, clip->width, clip->height, x, y, width, height, &x0, &y0, &x1, &y1)) {
         return;
     }
+    wx_grad_ctx ctx;
+    wx_gradient_init(&ctx, gradient, x, y, width, height);
     for (int py = y0; py < y1; py++) {
         for (int px = x0; px < x1; px++) {
-            if (wx_raster_point_in_rounded(px, py, x, y, width, height, border_radius) && wx_raster_point_in_clip(clip, px, py)) {
-                wx_raster_blend_pixel(framebuffer, framebuffer_width, px, py, color_rgba);
+            int coverage = wx_raster_rounded_coverage(px, py, x, y, width, height, border_radius);
+            if (coverage > 0 && wx_raster_point_in_clip(clip, px, py)) {
+                wx_raster_blend_coverage_value(framebuffer, framebuffer_width, px, py, wx_gradient_color(&ctx, color_rgba, px, py), coverage);
             }
         }
     }
 }
 
-void wx_raster_fill_circle(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_clip *clip, int x, int y, int width, int height, uint32_t color_rgba)
+void wx_raster_fill_circle(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_clip *clip, int x, int y, int width, int height, uint32_t color_rgba, const wx_gradient *gradient)
 {
     int x0 = 0;
     int y0 = 0;
@@ -153,25 +285,46 @@ void wx_raster_fill_circle(uint32_t *__restrict__ framebuffer, int framebuffer_w
     if (!wx_raster_clip_bounds(framebuffer_width, framebuffer_height, clip->x, clip->y, clip->width, clip->height, x, y, width, height, &x0, &y0, &x1, &y1)) {
         return;
     }
+    wx_grad_ctx ctx;
+    wx_gradient_init(&ctx, gradient, x, y, width, height);
     int64_t center_x2 = 2LL * x + width;
     int64_t center_y2 = 2LL * y + height;
     int64_t limit = (int64_t)width * height;
+    int64_t inner_limit = limit * 7 / 8;
+    int64_t outer_limit = limit * 9 / 8;
     for (int py = y0; py < y1; py++) {
         int64_t dy = (2LL * py + 1 - center_y2) * width;
         int64_t dy2 = dy * dy;
-        if (dy2 > limit * limit) {
+        if (dy2 > outer_limit * outer_limit) {
             continue;
         }
         for (int px = x0; px < x1; px++) {
             int64_t dx = (2LL * px + 1 - center_x2) * height;
-            if (dx * dx + dy2 <= limit * limit && wx_raster_point_in_clip(clip, px, py)) {
-                wx_raster_blend_pixel(framebuffer, framebuffer_width, px, py, color_rgba);
+            int64_t dist2 = dx * dx + dy2;
+            int coverage;
+            if (dist2 < inner_limit * inner_limit) {
+                coverage = 255;
+            } else if (dist2 > outer_limit * outer_limit) {
+                continue;
+            } else {
+                int64_t dist = wx_raster_isqrt64((uint64_t)dist2);
+                int64_t sdf2 = dist - limit;
+                coverage = (int)((1 - sdf2) * 127);
+                if (coverage < 0) {
+                    coverage = 0;
+                }
+                if (coverage > 255) {
+                    coverage = 255;
+                }
+            }
+            if (coverage > 0 && wx_raster_point_in_clip(clip, px, py)) {
+                wx_raster_blend_coverage_value(framebuffer, framebuffer_width, px, py, wx_gradient_color(&ctx, color_rgba, px, py), coverage);
             }
         }
     }
 }
 
-void wx_raster_fill_triangle(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_clip *clip, int x, int y, int width, int height, uint32_t color_rgba)
+void wx_raster_fill_triangle(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_clip *clip, int x, int y, int width, int height, uint32_t color_rgba, const wx_gradient *gradient)
 {
     int x0 = 0;
     int y0 = 0;
@@ -180,6 +333,8 @@ void wx_raster_fill_triangle(uint32_t *__restrict__ framebuffer, int framebuffer
     if (!wx_raster_clip_bounds(framebuffer_width, framebuffer_height, clip->x, clip->y, clip->width, clip->height, x, y, width, height, &x0, &y0, &x1, &y1)) {
         return;
     }
+    wx_grad_ctx ctx;
+    wx_gradient_init(&ctx, gradient, x, y, width, height);
     int64_t ax = 2LL * x;
     int64_t ay = 2LL * (y + height);
     int64_t bx = 2LL * (x + width);
@@ -194,13 +349,13 @@ void wx_raster_fill_triangle(uint32_t *__restrict__ framebuffer, int framebuffer
             int64_t c2 = (cx - bx) * (sample_y - by) - (cy - by) * (sample_x - bx);
             int64_t c3 = (ax - cx) * (sample_y - cy) - (ay - cy) * (sample_x - cx);
             if (((c1 >= 0 && c2 >= 0 && c3 >= 0) || (c1 <= 0 && c2 <= 0 && c3 <= 0)) && wx_raster_point_in_clip(clip, px, py)) {
-                wx_raster_blend_pixel(framebuffer, framebuffer_width, px, py, color_rgba);
+                wx_raster_blend_pixel(framebuffer, framebuffer_width, px, py, wx_gradient_color(&ctx, color_rgba, px, py));
             }
         }
     }
 }
 
-void wx_raster_fill_hexagon(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_clip *clip, int x, int y, int width, int height, uint32_t color_rgba)
+void wx_raster_fill_hexagon(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_clip *clip, int x, int y, int width, int height, uint32_t color_rgba, const wx_gradient *gradient)
 {
     int x0 = 0;
     int y0 = 0;
@@ -209,6 +364,8 @@ void wx_raster_fill_hexagon(uint32_t *__restrict__ framebuffer, int framebuffer_
     if (!wx_raster_clip_bounds(framebuffer_width, framebuffer_height, clip->x, clip->y, clip->width, clip->height, x, y, width, height, &x0, &y0, &x1, &y1)) {
         return;
     }
+    wx_grad_ctx ctx;
+    wx_gradient_init(&ctx, gradient, x, y, width, height);
     int64_t vx[6];
     int64_t vy[6];
     vx[0] = 4LL * x + 2LL * width;
@@ -239,13 +396,13 @@ void wx_raster_fill_hexagon(uint32_t *__restrict__ framebuffer, int framebuffer_
                 }
             }
             if (!(positive && negative) && wx_raster_point_in_clip(clip, px, py)) {
-                wx_raster_blend_pixel(framebuffer, framebuffer_width, px, py, color_rgba);
+                wx_raster_blend_pixel(framebuffer, framebuffer_width, px, py, wx_gradient_color(&ctx, color_rgba, px, py));
             }
         }
     }
 }
 
-void wx_raster_draw_line(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_clip *clip, int x, int y, int width, int height, int thickness, uint32_t color_rgba)
+void wx_raster_draw_line(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_clip *clip, int x, int y, int width, int height, int thickness, uint32_t color_rgba, const wx_gradient *gradient)
 {
     int x0 = 0;
     int y0 = 0;
@@ -255,6 +412,8 @@ void wx_raster_draw_line(uint32_t *__restrict__ framebuffer, int framebuffer_wid
     if (!wx_raster_clip_bounds(framebuffer_width, framebuffer_height, clip->x, clip->y, clip->width, clip->height, x - expand, y - expand, width + 2 * expand + 1, height + 2 * expand + 1, &x0, &y0, &x1, &y1)) {
         return;
     }
+    wx_grad_ctx ctx;
+    wx_gradient_init(&ctx, gradient, x, y, width, height);
     int dx = width;
     int dy = height;
     int steps = dx < 0 ? -dx : dx;
@@ -291,7 +450,7 @@ void wx_raster_draw_line(uint32_t *__restrict__ framebuffer, int framebuffer_wid
             for (int px = stamp_x0; px < stamp_x1; px++) {
                 int64_t diff_x = (int64_t)px - point_x;
                 if ((diff_x * diff_x + diff_y * diff_y <= radius2 || thickness <= 1) && wx_raster_point_in_clip(clip, px, py)) {
-                    wx_raster_blend_pixel(framebuffer, framebuffer_width, px, py, color_rgba);
+                    wx_raster_blend_pixel(framebuffer, framebuffer_width, px, py, wx_gradient_color(&ctx, color_rgba, px, py));
                 }
             }
         }
@@ -354,10 +513,19 @@ void wx_raster_draw_outline(uint32_t *__restrict__ framebuffer, int framebuffer_
     double range = max_projection - min_projection;
     for (int py = y0; py < y1; py++) {
         for (int px = x0; px < x1; px++) {
-            if (!wx_raster_point_in_rounded(px, py, outer_x, outer_y, outer_width, outer_height, outer_radius)) {
+            int outer_coverage = wx_raster_rounded_coverage(px, py, outer_x, outer_y, outer_width, outer_height, outer_radius);
+            if (outer_coverage <= 0) {
                 continue;
             }
-            if (inner_width > 0 && inner_height > 0 && wx_raster_point_in_rounded(px, py, inner_x, inner_y, inner_width, inner_height, inner_radius)) {
+            int inner_coverage = 0;
+            if (inner_width > 0 && inner_height > 0) {
+                inner_coverage = wx_raster_rounded_coverage(px, py, inner_x, inner_y, inner_width, inner_height, inner_radius);
+            }
+            int coverage = outer_coverage - inner_coverage;
+            if (coverage <= 0) {
+                continue;
+            }
+            if (!wx_raster_point_in_clip(clip, px, py)) {
                 continue;
             }
             int t256 = 0;
@@ -372,12 +540,9 @@ void wx_raster_draw_outline(uint32_t *__restrict__ framebuffer, int framebuffer_
                 }
                 t256 = (int)(t * 255.0 + 0.5);
             }
-            if (wx_raster_point_in_clip(clip, px, py)) {
-                wx_raster_blend_pixel(framebuffer, framebuffer_width, px, py, wx_raster_lerp_color(color_start, color_end, t256));
-            }
+            wx_raster_blend_coverage_value(framebuffer, framebuffer_width, px, py, wx_raster_lerp_color(color_start, color_end, t256), coverage);
         }
     }
-    (void)wx_raster_isqrt;
 }
 
 void wx_raster_draw_image(uint32_t *__restrict__ framebuffer, int framebuffer_width, int framebuffer_height, const wx_clip *clip, const uint32_t *pixels, int image_width, int image_height, int x, int y, int width, int height, const int *border_radius, int opacity)

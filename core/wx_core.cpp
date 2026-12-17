@@ -6,6 +6,7 @@
 
 #include "backend/wx_raster.h"
 #include "../material/text/wx_text.h"
+#include "backend/shadow/wx_shadow.h"
 
 #define WX_MAX_DIRTY_RECTS 16
 
@@ -213,6 +214,17 @@ static void wx_clear_element(wx_element *element)
     element->min_height = 0;
     element->max_width = 0;
     element->max_height = 0;
+    element->shadow_slice = 0;
+    element->shadow_slice_width = 0;
+    element->shadow_slice_height = 0;
+    element->shadow_key_blur = 0;
+    element->shadow_key_color = 0U;
+    element->shadow_key_radius[0] = 0;
+    element->shadow_key_radius[1] = 0;
+    element->shadow_key_radius[2] = 0;
+    element->shadow_key_radius[3] = 0;
+    element->shadow_last_gen_ms = 0U;
+    element->shadow_generated = 0;
     element->hovered_prev = 0;
     element->hovered_entered = 0;
     element->hovered_left = 0;
@@ -551,6 +563,7 @@ static void wx_core_dispose_owned(wx_element *element)
     wx_core_free(element->text);
     wx_core_free(element->font_path);
     wx_core_free(element->image_pixels);
+    wx_shadow_dispose(element);
     if (element->type == WX_EL_TEXT) {
         wx_text_dispose(element);
     }
@@ -618,30 +631,42 @@ static void wx_core_draw_element(wx_element *element, const wx_clip *base_clip)
     int abs_x = wx_core_absolute_x(element);
     int abs_y = wx_core_absolute_y(element);
     uint32_t color = wx_effective_color(element);
+    wx_gradient gradient_value;
+    const wx_gradient *gradient = 0;
+    if (element->has_gradient) {
+        gradient_value.enabled = 1;
+        gradient_value.angle = element->gradient_angle;
+        gradient_value.start = (element->gradient_start & 0xFFFFFF00U) | ((element->gradient_start & 0xFFU) * (uint32_t)element->opacity / 255U);
+        gradient_value.end = (element->gradient_end & 0xFFFFFF00U) | ((element->gradient_end & 0xFFU) * (uint32_t)element->opacity / 255U);
+        gradient = &gradient_value;
+    }
+    if (element->has_shadow && (element->type == WX_EL_RECTANGLE || element->type == WX_EL_CONTAINER)) {
+        wx_shadow_draw(element, wx_backbuffer, wx_screen_width, wx_screen_height, &clip, abs_x, abs_y);
+    }
     int has_radius = element->border_radius[0] > 0 || element->border_radius[1] > 0 || element->border_radius[2] > 0 || element->border_radius[3] > 0;
     switch (element->type) {
         case WX_EL_RECTANGLE:
         case WX_EL_CONTAINER:
             if (has_radius) {
-                wx_raster_fill_rounded_rectangle(wx_backbuffer, wx_screen_width, wx_screen_height, &clip, abs_x, abs_y, element->width, element->height, element->border_radius, color);
+                wx_raster_fill_rounded_rectangle(wx_backbuffer, wx_screen_width, wx_screen_height, &clip, abs_x, abs_y, element->width, element->height, element->border_radius, color, gradient);
             } else {
-                wx_raster_fill_rectangle(wx_backbuffer, wx_screen_width, wx_screen_height, &clip, abs_x, abs_y, element->width, element->height, color);
+                wx_raster_fill_rectangle(wx_backbuffer, wx_screen_width, wx_screen_height, &clip, abs_x, abs_y, element->width, element->height, color, gradient);
             }
             if (element->outline_thickness > 0) {
                 wx_raster_draw_outline(wx_backbuffer, wx_screen_width, wx_screen_height, &clip, abs_x, abs_y, element->width, element->height, element->border_radius, element->outline_offset, element->outline_thickness, element->outline_angle, (element->outline_start & 0xFFFFFF00U) | ((element->outline_start & 0xFFU) * (uint32_t)element->opacity / 255U), (element->outline_end & 0xFFFFFF00U) | ((element->outline_end & 0xFFU) * (uint32_t)element->opacity / 255U));
             }
             break;
         case WX_EL_CIRCLE:
-            wx_raster_fill_circle(wx_backbuffer, wx_screen_width, wx_screen_height, &clip, abs_x, abs_y, element->width, element->height, color);
+            wx_raster_fill_circle(wx_backbuffer, wx_screen_width, wx_screen_height, &clip, abs_x, abs_y, element->width, element->height, color, gradient);
             break;
         case WX_EL_TRIANGLE:
-            wx_raster_fill_triangle(wx_backbuffer, wx_screen_width, wx_screen_height, &clip, abs_x, abs_y, element->width, element->height, color);
+            wx_raster_fill_triangle(wx_backbuffer, wx_screen_width, wx_screen_height, &clip, abs_x, abs_y, element->width, element->height, color, gradient);
             break;
         case WX_EL_HEXAGON:
-            wx_raster_fill_hexagon(wx_backbuffer, wx_screen_width, wx_screen_height, &clip, abs_x, abs_y, element->width, element->height, color);
+            wx_raster_fill_hexagon(wx_backbuffer, wx_screen_width, wx_screen_height, &clip, abs_x, abs_y, element->width, element->height, color, gradient);
             break;
         case WX_EL_LINE:
-            wx_raster_draw_line(wx_backbuffer, wx_screen_width, wx_screen_height, &clip, abs_x, abs_y, element->width, element->height, element->thickness, color);
+            wx_raster_draw_line(wx_backbuffer, wx_screen_width, wx_screen_height, &clip, abs_x, abs_y, element->width, element->height, element->thickness, color, gradient);
             break;
         case WX_EL_IMAGE:
             if (element->image_pixels != 0) {

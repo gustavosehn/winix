@@ -2,6 +2,7 @@ obj-y += core/wx_core.o
 obj-y += core/wx_line.o
 obj-y += core/wx_container.o
 obj-y += core/backend/wx_raster.o
+obj-y += core/backend/shadow/wx_shadow.o
 obj-y += core/properties/wx_properties.o
 obj-y += compositor/globals.o
 obj-y += compositor/wx_compositor.o

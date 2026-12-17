@@ -4,6 +4,7 @@ SRCS := core/wx_core.cpp \
 	core/wx_line.cpp \
 	core/wx_container.cpp \
 	core/backend/wx_raster.cpp \
+	core/backend/shadow/wx_shadow.cpp \
 	core/properties/wx_properties.cpp \
 	compositor/globals.cpp \
 	compositor/wx_compositor.cpp \
@@ -19,7 +20,7 @@ SRCS := core/wx_core.cpp \
 	material/text/wx_font.cpp \
 	lib/compat/wx_compat.cpp
 
-VPATH := core core/backend core/properties compositor animations material/rectangle material/circle material/triangle material/hexagon material/image material/text lib/compat
+VPATH := core core/backend core/backend/shadow core/properties compositor animations material/rectangle material/circle material/triangle material/hexagon material/image material/text lib/compat
 
 ifeq ($(ARCH),64)
 CXX := g++

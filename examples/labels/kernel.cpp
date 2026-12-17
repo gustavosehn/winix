@@ -301,12 +301,14 @@ extern "C" void kernel_main(uint32_t *multiboot_info)
     wx_init(&config);
 
     wx_new_rectangle("background", 0, 0, framebuffer_width, framebuffer_height, 0, 0x10142EFFU);
+    wx_edit_rectangle("background", "gradient", 90.0, (uint32_t)0x0A0E24FFU, (uint32_t)0x261236FFU);
     wx_new_circle("blob_cursor", 760, 90, 180, 180, 1, 0xF38BA880U);
     wx_new_circle("blob_cyan", -60, 520, 220, 220, 1, 0x38BDF880U);
     wx_new_container("main_window", 202, 120, 620, 400, 2, 0x23234DFFU);
     wx_edit_container("main_window", "borderradius", 24, 24, 24, 24);
     wx_edit_container("main_window", "outline", 2, 45.0, (uint32_t)0xF38BA8FFU, (uint32_t)0x89B4FAFFU);
     wx_edit_container("main_window", "overflow", WX_OVERFLOW_HIDDEN);
+    wx_edit_container("main_window", "shadow", 10, 12, 24, 0, (uint32_t)0x000000AAU);
     wx_new_rectangle("main_topbar", 20, 20, 580, 46, 3, 0x2C2C5EFFU);
     wx_edit_rectangle("main_topbar", "borderradius", 23, 23, 23, 23);
     wx_edit_rectangle("main_topbar", "parent", "main_window");
@@ -373,6 +375,8 @@ extern "C" void kernel_main(uint32_t *multiboot_info)
     wx_edit_container("small_window", "borderradius", 24, 24, 24, 24);
     wx_edit_container("small_window", "outline", 2, 120.0, (uint32_t)0xF38BA8FFU, (uint32_t)0x89B4FAFFU);
     wx_edit_container("small_window", "overflow", WX_OVERFLOW_HIDDEN);
+    wx_edit_container("small_window", "gradient", 45.0, (uint32_t)0x23235EFFU, (uint32_t)0x0D0D1CFFU);
+    wx_edit_container("small_window", "shadow", 6, 8, 16, 0, (uint32_t)0x00000099U);
     wx_new_rectangle("small_topbar", 16, 16, 308, 38, 6, 0x2C2C5EFFU);
     wx_edit_rectangle("small_topbar", "borderradius", 19, 19, 19, 19);
     wx_edit_rectangle("small_topbar", "parent", "small_window");

@@ -22,8 +22,8 @@ Properties are set with `wx_edit_<type>(name, property, ...)` and read with
 | `rotation` | `double` (degrees) | Stored now. |
 | `outline` | `int thickness, double angle, uint32_t start, uint32_t end` | Drawn outside rectangles/containers, following the border radius. Angle is in degrees, `0` pointing left-to-right and increasing clockwise. |
 | `outline-offset` | `int` | Gap between element and outline. |
-| `gradient` | `double angle, uint32_t start, uint32_t end` | Stored now; gradient rendering is not active yet. |
-| `shadow` | `int offset_x, int offset_y, int blur, int spread, uint32_t color` | Stored now; shadow rendering is not active yet. |
+| `gradient` | `double angle, uint32_t start, uint32_t end` | Linear fill gradient. |
+| `shadow` | `int offset_x, int offset_y, int blur, int spread, uint32_t color` | Box shadow behind rectangles/containers. The blurred slice is regenerated at most twice per second when blur, color or border radius change; resizing only stretches it. |
 | `blur` | `int >= 0` | Stored now. |
 | `backdrop-blur` | `int >= 0` | Stored now. |
 | `font-size` | `int > 0` | Stored now. |

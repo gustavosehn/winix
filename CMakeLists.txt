@@ -6,6 +6,7 @@ set(WX_SRCS
     core/wx_line.cpp
     core/wx_container.cpp
     core/backend/wx_raster.cpp
+    core/backend/shadow/wx_shadow.cpp
     core/properties/wx_properties.cpp
     compositor/globals.cpp
     compositor/wx_compositor.cpp

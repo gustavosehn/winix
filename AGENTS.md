@@ -23,7 +23,7 @@ Feature status:
       CONTRIBUTING, AGENTS, CLAUDE, README, SECURITY
 - [x] Images (PNG/JPG/SVG) and text with custom `.ttf` fonts
 - [x] Containers, parent/child inherited positioning, overflow clipping
-- [ ] Gradients, box shadow, antialiasing refinement
+- [x] Gradients, box shadow, antialiasing refinement
 - [ ] Blur and backdrop blur
 - [ ] Keyframe animations
 - [ ] Compositor input listeners, draggable/resizable
